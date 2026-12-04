@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f9">
+<title>수학 문제 은행 with Claude</title>
+<link rel="stylesheet" href="katex/katex.min.css">
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Nanum+Myeongjo:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 조용한 연습장, 매일 한 장 넘기는 습관
+IDEA: 모눈 연습장 위에 붙인 하루치 문제 쪽지, 빨간펜 채점
+PICTURE: 문제 카드 자체 — 날짜 탭, 문제, 보기, 빨간 동그라미 채점
+COLOUR and TYPE: 모눈 흰 바탕, 먹색 잉크, 빨간펜 하나 / 명조(문제) + Plex Sans KR(UI)
+LAYOUT: 날짜·스트릭 한 줄 → 문제 카드 → 30일 기록 → 영역별 정답률 → 설정
+*/
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f9,#14161a);--grid:light-dark(#e3e7ee,#1f232a);--card:light-dark(#fff,#1b1e24);--ink:light-dark(#1b1f27,#e8eaef);--mute:light-dark(#69707d,#9aa1ad);--line:light-dark(#d9dde4,#2d323b);--red:light-dark(#d93a3a,#ff6b66);--blue:light-dark(#2f5bd3,#7fa2ff);--soft:light-dark(#f1f3f6,#23272e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:calc(clamp(20px,4vw,48px) + env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+[hidden]{display:none!important}
+.auth{max-width:420px}
+.auth h1{font:800 clamp(30px,7vw,44px)/1.1 "Nanum Myeongjo",serif;margin:8vh 0 8px}
+.auth form{display:grid;gap:10px;margin-top:24px}
+.auth input{width:100%}
+.link{background:none;border:0;color:var(--blue);font:inherit;font-size:14px;cursor:pointer;padding:8px 0;min-height:44px}
+.danger{border-color:var(--red)!important;color:var(--red)!important;background:transparent!important}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.date{font:800 clamp(34px,7vw,52px)/1.05 "Nanum Myeongjo",serif;letter-spacing:-.5px}
+.date small{display:block;font:500 15px/1.4 "IBM Plex Sans KR";color:var(--mute);letter-spacing:0;margin-top:6px}
+.stats{display:flex;gap:18px}
+.stat b{display:block;font:700 26px/1 "IBM Plex Sans KR";text-align:right}
+.sk b{color:var(--red)}.sk span{font-weight:700;color:var(--ink)}
+.stat span{font-size:13px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 1px 0 var(--line),0 14px 30px -18px rgba(0,0,0,.25);padding:clamp(20px,4vw,36px);position:relative}
+.tags{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px;font-size:14px;color:var(--mute)}
+.tag{background:var(--soft);color:var(--ink);padding:3px 10px;border-radius:99px;font-weight:500}
+.dots{letter-spacing:2px;color:var(--red)}
+.q{font:400 clamp(18px,2.6vw,20px)/1.85 "Nanum Myeongjo",serif;white-space:pre-wrap;overflow-x:auto}
+.choices{display:grid;gap:8px;margin-top:22px}
+.ch{display:flex;gap:12px;align-items:center;text-align:left;width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);font:inherit;font-size:17px;cursor:pointer}
+.ch:hover:not(:disabled){border-color:var(--ink)}
+.ch .n{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--mute);display:grid;place-items:center;font-size:14px}
+.ch.sel{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.ch.ok{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.ch.ok .n{border:2px solid var(--red);color:var(--red);font-weight:700}
+.ch.no{opacity:.55;text-decoration:line-through}
+.short{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
+input[type=text],input[type=email],input[type=password]{flex:1 1 200px;font:inherit;font-size:17px;min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+button.b{min-height:44px;padding:0 18px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--card);font:500 15px "IBM Plex Sans KR";cursor:pointer}
+button.g{background:transparent;color:var(--ink);border-color:var(--line)}
+button:focus-visible,input:focus-visible,.ch:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.mark{position:absolute;top:14px;right:18px;font:800 64px/1 "Nanum Myeongjo",serif;color:var(--red);transform:rotate(-8deg);pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}
+.mark.on{opacity:.9;transform:rotate(-14deg)}
+.box{margin-top:18px;padding:16px 18px;border-left:3px solid var(--red);background:var(--soft);border-radius:0 6px 6px 0;white-space:pre-wrap;font-family:"Nanum Myeongjo",serif;line-height:1.85;overflow-x:auto}
+.box.hint{border-color:var(--blue)}
+.box h4{margin:0 0 6px;font:700 14px "IBM Plex Sans KR";color:var(--mute)}
+.msg{color:var(--mute);font-size:15px}
+.loading{display:flex;flex-direction:column;gap:12px;padding:20px 0}
+.bar{height:14px;border-radius:4px;background:linear-gradient(90deg,var(--soft),var(--line),var(--soft));background-size:200% 100%;animation:sh 1.4s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.bar{animation:none}.mark{transition:none}}
+h2{font:700 20px/1.3 "Nanum Myeongjo",serif;margin:40px 0 12px}
+.cal{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:5px}
+.cell{aspect-ratio:1;border-radius:4px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-size:11px;color:var(--mute)}
+.cell.c{border-color:var(--red);color:var(--red);font-weight:700}
+.cell.w{background:var(--soft);color:var(--ink)}
+.cell.t{outline:2px solid var(--ink);outline-offset:1px}
+.legend{font-size:13px;color:var(--mute);margin-top:8px}
+.acc{display:grid;gap:8px}
+.ar{display:grid;grid-template-columns:9em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.ar .tr{height:10px;background:var(--card);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.ar .tr i{display:block;height:100%;background:var(--red)}
+.ar .v{text-align:right;color:var(--mute);white-space:nowrap}
+details{margin-top:36px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 18px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+fieldset{border:0;padding:0;margin:8px 0 16px}
+legend{font-size:14px;color:var(--mute);margin-bottom:6px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts label{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:99px;font-size:14px;cursor:pointer}
+.opts input{accent-color:var(--red);width:16px;height:16px}
+.hist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.hist li{background:var(--card);border:1px solid var(--line);border-radius:6px}
+.hist button{all:unset;box-sizing:border-box;display:flex;gap:10px;width:100%;padding:10px 14px;cursor:pointer;font-size:14px;align-items:center}
+.hist button:focus-visible{outline:2px solid var(--blue)}
+.hist .r{flex:none;width:22px;color:var(--red);font-weight:700}
+.hist .d{flex:none;color:var(--mute);width:5.5em}
+.hist .tp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.more{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px dashed var(--line);border-radius:6px;padding:12px 14px}
+.more .msg{flex:1 1 220px}
+select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.ntabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.ntabs button{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 14px "IBM Plex Sans KR";cursor:pointer}
+.ntabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.notes{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.notes>li{background:var(--card);border:1px solid var(--line);border-radius:6px}
+.nh{all:unset;box-sizing:border-box;display:flex;gap:10px;width:100%;padding:12px 14px;cursor:pointer;font-size:14px;align-items:center;min-height:48px}
+.nh:focus-visible{outline:2px solid var(--blue)}
+.nh .tp{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{flex:none;font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--red);color:var(--red);font-weight:700}
+.badge.f{border-color:var(--blue);color:var(--blue)}
+.badge.m{border-color:var(--line);color:var(--mute)}
+.nb{padding:4px 16px 18px;border-top:1px dashed var(--line)}
+.nb .q{font-size:17px}
+.sub{font:700 14px "IBM Plex Sans KR";color:var(--mute);margin:18px 0 6px}
+.res{margin-top:12px;font-weight:700;color:var(--red)}
+.katex{font-size:1.08em}.katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0}
+@media(max-width:600px){.cal{grid-template-columns:repeat(10,minmax(0,1fr))}.ar{grid-template-columns:7em minmax(0,1fr) 4.8em}.mark{font-size:48px}}
+</style>
+</head>
+<body>
+<div class="wrap auth" id="authv" hidden>
+  <h1>수학 문제 은행<br>with Claude</h1>
+  <p class="msg">매일 한 문제, Claude가 출제하는 수학 문제 은행</p>
+  <form id="aform">
+    <input type="email" id="aemail" placeholder="이메일" autocomplete="email" required>
+    <input type="password" id="apw" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" minlength="6" required>
+    <button class="b" type="submit" id="abtn">로그인</button>
+    <button class="link" type="button" id="atoggle">계정이 없어? 회원가입</button>
+    <p class="msg" id="amsg" role="status"></p>
+  </form>
+</div>
+<div class="wrap" id="mainv" hidden>
+  <header>
+    <div class="date" id="date">오늘<small id="sub">수학 문제 은행 with Claude</small></div>
+    <div class="stats">
+      <div class="stat sk"><b id="streak">0</b><span>Day Streak!</span></div>
+      <div class="stat"><b id="rate">–</b><span>정답률</span></div>
+    </div>
+  </header>
+
+  <section class="card" id="card" aria-live="polite">
+    <div class="mark" id="mark" aria-hidden="true"></div>
+    <div id="body"><div class="loading"><div class="bar"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:60%"></div><p class="msg">불러오는 중…</p></div></div>
+  </section>
+
+  <section id="more" style="margin-top:14px"></section>
+
+  <h2 id="nt">오답노트</h2>
+  <div class="ntabs" role="group" aria-label="오답노트 보기"><button type="button" data-f="todo" aria-pressed="true">고칠 문제</button><button type="button" data-f="done" aria-pressed="false">완료</button></div>
+  <ul class="notes" id="notes"></ul>
+
+  <h2>최근 30일</h2>
+  <div class="cal" id="cal"></div>
+  <p class="legend">빨간 테두리 = 정답 · 회색 = 오답 · 빈칸 = 안 푼 날</p>
+
+  <h2>영역별 정답률</h2>
+  <div class="acc" id="acc"><p class="msg">아직 기록이 없어.</p></div>
+
+  <h2>지난 문제</h2>
+  <ul class="hist" id="hist"></ul>
+
+  <details id="settings">
+    <summary>출제 범위 · 난이도 설정</summary>
+    <form id="sform">
+      <fieldset><legend>출제 영역 (매일 이 중에서 랜덤)</legend><div class="opts" id="areas"></div></fieldset>
+      <fieldset><legend>난이도</legend><div class="opts" id="levels"></div></fieldset>
+      <div class="row" style="margin:0 0 16px"><button class="b" type="submit">저장</button><span class="msg" id="smsg" data-v="2" style="align-self:center"></span></div>
+    </form>
+    <fieldset><legend>계정</legend>
+      <p class="msg" id="who" style="margin:0 0 8px"></p>
+      <div class="row" style="margin:0 0 16px"><button class="b g" type="button" id="logout">로그아웃</button><button class="b g danger" type="button" id="delacct">계정 삭제</button></div>
+      <p class="msg" id="delmsg"></p>
+      <p class="msg"><a href="privacy.html" style="color:var(--blue)">개인정보 처리방침</a> · 문제와 풀이는 AI가 생성해서 드물게 오류가 있을 수 있어.</p>
+    </fieldset>
+  </details>
+</div>
+
+<script src="katex/katex.min.js"></script>
+<script src="katex/auto-render.min.js"></script>
+<script>
+{
+const AREAS=[
+ {id:'mid',name:'중등 수학',desc:'중학교 1~3학년 교육과정(방정식, 일차·이차함수, 도형의 성질, 피타고라스, 확률, 통계)'},
+ {id:'h1',name:'고1 공통수학',desc:'고1 공통수학1·2(다항식, 복소수, 이차방정식·부등식, 경우의 수, 행렬, 도형의 방정식, 집합과 명제, 함수)'},
+ {id:'m1',name:'수학Ⅰ',desc:'수능 수학Ⅰ(지수·로그, 삼각함수, 수열)'},
+ {id:'m2',name:'수학Ⅱ',desc:'수능 수학Ⅱ(함수의 극한과 연속, 다항함수의 미분·적분)'},
+ {id:'calc',name:'미적분',desc:'수능 선택 미적분(수열의 극한, 급수, 여러 가지 미분법·적분법)'},
+ {id:'prob',name:'확률과 통계',desc:'수능 선택 확률과 통계(순열·조합, 확률, 통계적 추정)'},
+ {id:'geo',name:'기하',desc:'수능 선택 기하(이차곡선, 평면벡터, 공간도형과 공간좌표)'},
+ {id:'ucalc',name:'대학 미적분학',desc:'대학 1학년 미적분학(일변수): 극한·연속, 미분과 응용(로피탈, 최적화, 관련변화율), 역함수·역삼각·쌍곡선함수, 적분 기법(치환·부분적분·부분분수·삼각치환), 이상적분, 적분의 응용(넓이·부피·호의 길이·회전체 겉넓이), 매개변수·극좌표, 수열과 급수(수렴판정, 멱급수, 수렴반경, 테일러·매클로린 급수)'},
+ {id:'umulti',name:'다변수미적분학',desc:'대학 다변수미적분학: 벡터와 공간기하, 벡터함수·곡률, 편미분·연쇄법칙, 방향도함수·그래디언트, 접평면, 극값·안장점, 라그랑주 승수, 이중·삼중적분, 극·원통·구면좌표 변환과 야코비안, 벡터장, 선적분, 보존장, 그린 정리, 면적분, 발산 정리, 스토크스 정리'},
+ {id:'ulin',name:'선형대수학',desc:'대학 선형대수학: 연립일차방정식과 가우스-조던 소거, 행렬 연산, 역행렬, 행렬식, 벡터공간·부분공간, 일차독립, 기저와 차원, 랭크·영공간, 선형변환과 행렬표현, 고유값·고유벡터, 대각화, 내적공간, 직교성, 그램-슈미트, 최소제곱, 대칭행렬의 직교대각화'},
+ {id:'ueng',name:'공학수학1',desc:'대학 공학수학1: 1계 상미분방정식(변수분리, 완전, 적분인자, 선형, 베르누이), 2계·고계 선형 상미분방정식(동차, 미정계수법, 매개변수 변환법, 코시-오일러), 연립 미분방정식, 급수해 기초, 라플라스 변환과 역변환(이동정리, 합성곱, 계단·델타 함수)으로 초기값 문제 풀기'},
+ {id:'puz',name:'퍼즐·교양 수학',desc:'누구나 접근 가능한 논리 퍼즐, 수 퍼즐, 재미있는 확률·기하 퍼즐(올림피아드 전문 지식 불필요)'}
+];
+const LEVELS=[{id:'1',name:'쉬움(3점)'},{id:'2',name:'보통(4점)'},{id:'3',name:'어려움(킬러)'}];
+const DEF={areas:AREAS.map(a=>a.id),level:'2'};
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const now=new Date(),TODAY=dkey(now);
+const WD='일월화수목금토';
+$('#date').firstChild.textContent=(now.getMonth()+1)+'.'+pad(now.getDate())+' '+WD[now.getDay()];
+$('#sub').textContent='수학 문제 은행 with Claude · 오늘의 한 문제';
+
+let sb=null,uid=null,sample=null,settings={...DEF},days={},cur=null,busy=false;
+const LS={get(k){try{return JSON.parse(localStorage.getItem('dm:'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('dm:'+k,JSON.stringify(v))}catch(e){}}};
+const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
+async function sGet(k){const {data,error}=await sb.from('records').select('data').eq('user_id',uid).eq('key',k).maybeSingle();if(error)throw error;return data?clone(data.data):null}
+async function sSet(k,v){const {error}=await sb.from('records').upsert({user_id:uid,key:k,data:v,updated_at:new Date().toISOString()});if(error){console.warn(error);const e=$('#smsg');if(e)e.textContent='저장 실패: 인터넷 연결을 확인해줘.'}}
+async function sAll(){const o={};let from=0;for(;;){const {data,error}=await sb.from('records').select('key,data').eq('user_id',uid).neq('key','settings').range(from,from+999);if(error)throw error;data.forEach(r=>{if(r.key.startsWith('d-')||r.key.startsWith('x-'))o[r.key]=clone(r.data)});if(data.length<1000)break;from+=1000}return o}
+
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function pickArea(){const ids=settings.areas.length?settings.areas:DEF.areas;return AREAS.find(a=>a.id===ids[hash(TODAY+(uid||''))%ids.length])}
+
+function tex(el){let n=0;const go=()=>{if(window.renderMathInElement){try{renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}],throwOnError:false,strict:'ignore'})}catch(e){console.warn(e)}}else if(n++<40)setTimeout(go,150)};go()}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+/* ---- generation (서버 Edge Function) ---- */
+async function invokeGen(body){
+  const {data,error}=await sb.functions.invoke('generate-problem',{body});
+  if(error){let code='failed';try{const st=error.context&&error.context.status;if(st===429)code='rate_limited';if(st===401)code='not_granted'}catch(e){}throw {code}}
+  if(!data||!data.problem)throw {code:'failed'};return data.problem}
+async function generate(area){
+  const recent=Object.values(days).sort((a,b)=>a.date<b.date?1:-1).slice(0,12).map(d=>d.problem&&d.problem.topic).filter(Boolean);
+  return invokeGen({mode:'daily',area:area.id,level:settings.level,recent});
+}
+async function similar(rec){
+  const o=rec.problem,prev=(rec.note&&rec.note.similar||[]).map(x=>x.problem.question.slice(0,80));
+  return invokeGen({mode:'similar',area:rec.area,level:settings.level,original:{topic:o.topic,question:o.question,type:o.type,choices:o.choices,answer:o.answer,solution:o.solution},prev});
+}
+
+/* ---- grading ---- */
+function num(s){s=String(s).replace(/\s|\$/g,'').replace(/^\\frac\{(-?\d+)\}\{(\d+)\}$/,'$1/$2').replace(/^(-?)\\frac\{(\d+)\}\{(\d+)\}$/,'$1$2/$3');const m=s.match(/^(-?\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/);if(!m)return null;return m[2]?Number(m[1])/Number(m[2]):Number(m[1])}
+function correct(p,given){if(p.type==='choice')return String(parseInt(given))===String(parseInt(p.answer));const a=num(p.answer),g=num(given);if(a!=null&&g!=null)return Math.abs(a-g)<1e-9;return String(p.answer).replace(/\s/g,'')===String(given).replace(/\s/g,'')}
+
+/* ---- render today ---- */
+function renderCard(){
+  const body=$('#body'),mark=$('#mark');body.innerHTML='';mark.className='mark';mark.textContent='';
+  if(!cur){
+    const w=el('div');w.append(el('p','msg',sample?'오늘 문제가 아직 없어. 버튼을 누르면 Claude가 새로 출제해.':'로그인이 필요해.'));
+    if(sample){const b=el('button','b','오늘 문제 받기');b.onclick=makeToday;const r=el('div','row');r.append(b);w.append(r)}
+    body.append(w);return}
+  const p=cur.problem,done=cur.status!=='open';
+  const tags=el('div','tags');tags.append(el('span','tag',cur.areaName),el('span',null,p.topic),el('span','dots','●'.repeat(p.difficulty)+'○'.repeat(Math.max(0,3-p.difficulty))));
+  const q=el('div','q',p.question);body.append(tags,q);
+  let chosen=cur.given||null;
+  if(p.type==='choice'){
+    const g=el('div','choices');
+    p.choices.forEach((c,i)=>{const b=el('button','ch');b.type='button';const n=el('span','n',String(i+1));b.append(n,el('span',null,c));
+      if(done){b.disabled=true;if(String(i+1)===String(parseInt(p.answer)))b.classList.add('ok');else if(String(i+1)===String(cur.given))b.classList.add('no')}
+      else b.onclick=()=>{chosen=String(i+1);g.querySelectorAll('.ch').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');sub.disabled=false};
+      g.append(b)});
+    body.append(g);
+  }else{
+    const f=el('div','short');const inp=el('input');inp.type='text';inp.id='ans';inp.placeholder='정답 (정수 또는 a/b)';inp.autocomplete='off';inp.inputMode='text';
+    if(done){inp.value=cur.given||'';inp.disabled=true}
+    inp.oninput=()=>{chosen=inp.value.trim();sub.disabled=!chosen};inp.onkeydown=e=>{if(e.key==='Enter'&&chosen)submit(chosen)};
+    f.append(inp);body.append(f);
+  }
+  const row=el('div','row');const sub=el('button','b','채점하기');sub.disabled=true;sub.onclick=()=>submit(chosen);
+  const hb=el('button','b g','힌트');hb.onclick=()=>{if(!body.querySelector('.hint')){const h=el('div','box hint');h.append(el('h4',null,'힌트'),document.createTextNode(p.hint||'힌트 없음'));row.after(h);tex(h)}hb.disabled=true};
+  const gb=el('button','b g','모르겠어 · 풀이 보기');gb.onclick=giveUp;
+  if(!done){row.append(sub);if(p.hint)row.append(hb);row.append(gb)}
+  body.append(row);
+  if(done){
+    const ok=cur.status==='correct';mark.textContent=ok?'○':'✕';requestAnimationFrame(()=>mark.classList.add('on'));
+    const r=el('p','msg',ok?'정답! 내일 또 만나.':(cur.gaveUp?'풀이 보고 내일 다시 도전! 정답은 ':'아쉽다. 정답은 ')+(p.type==='choice'?p.answer+'번':p.answer)+'.');r.style.marginTop='16px';r.style.color='var(--red)';r.style.fontWeight='700';body.append(r);
+    const s=el('div','box');s.append(el('h4',null,'풀이'),document.createTextNode(p.solution));body.append(s);
+  }
+  tex(body);
+}
+
+async function makeToday(){
+  if(busy)return;busy=true;
+  const area=pickArea();
+  $('#body').innerHTML='<div class="loading"><div class="bar"></div><div class="bar" style="width:85%"></div><div class="bar" style="width:55%"></div><p class="msg"></p></div>';
+  $('#body .msg').textContent=area.name+' 문제를 출제하고 검산하는 중… (30초쯤 걸려)';
+  try{
+    let p;try{p=await generate(area)}catch(e){if(e&&e.code==='not_granted'||e&&e.code==='rate_limited')throw e;p=await generate(area)}
+    cur={date:TODAY,area:area.id,areaName:area.name,problem:p,status:'open',given:null,createdAt:Date.now()};
+    days['d-'+TODAY]=cur;await sSet('d-'+TODAY,cur);
+  }catch(e){
+    console.warn(e);const b=$('#body');b.innerHTML='';b.append(el('p','msg',e&&e.code==='rate_limited'?'오늘 출제 한도를 다 썼어. 내일 다시 풀자!':e&&e.code==='not_granted'?'Claude 사용 허용이 필요해.':'출제에 실패했어. 다시 시도해줘.'));const r=el('div','row'),btn=el('button','b','다시 시도');btn.onclick=makeToday;r.append(btn);b.append(r);busy=false;return}
+  busy=false;renderCard();renderStats();
+}
+
+async function giveUp(){
+  if(!cur||cur.status!=='open')return;
+  cur={...clone(cur),given:null,gaveUp:true,status:'wrong',solvedAt:Date.now()};
+  days['d-'+TODAY]=cur;renderCard();renderStats();await sSet('d-'+TODAY,cur);
+}
+async function submit(given){
+  if(!cur||cur.status!=='open'||!given)return;
+  let ok=false;try{ok=correct(cur.problem,given)}catch(e){console.warn(e)}
+  cur={...clone(cur),given:String(given),status:ok?'correct':'wrong',solvedAt:Date.now()};
+  days['d-'+TODAY]=cur;renderCard();renderStats();await sSet('d-'+TODAY,cur);
+}
+
+/* ---- 추가 문제 ---- */
+let ex=null,exBusy=false;
+function todayCount(){return Object.values(days).filter(y=>y&&y.date===TODAY&&y.status&&y.status!=='open').length}
+function renderMore(){
+  const m=$('#more');m.innerHTML='';
+  const done=cur&&cur.status!=='open';
+  const bar=el('div','more');
+  if(!done){bar.append(el('p','msg',"오늘 최소 1문제! 오늘 문제부터 풀면 '한 문제 더'가 열려."));m.append(bar);return}
+  const n=todayCount();
+  bar.append(el('p','msg','오늘 '+n+'문제 풀었어. 더 풀고 싶으면 계속!'));
+  const sel=el('select');sel.setAttribute('aria-label','추가 문제 영역');const opt=(t,v)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o};sel.append(opt('범위 안에서 랜덤','rand'));AREAS.filter(a=>settings.areas.includes(a.id)).forEach(a=>sel.append(opt(a.name,a.id)));
+  try{const lv=LS.get('moreArea');if(lv&&[...sel.options].some(o=>o.value===lv))sel.value=lv}catch(e){}
+  sel.onchange=()=>LS.set('moreArea',sel.value);
+  const b=el('button','b','한 문제 더 풀기');b.disabled=exBusy||!sample||(ex&&ex.status==='open');
+  b.onclick=()=>makeExtra(sel.value);
+  bar.append(sel,b);m.append(bar);
+  if(ex){const c=el('section','card');c.style.marginTop='10px';
+    const tags=el('div','tags');tags.append(el('span','tag','추가 문제 '+(ex.n||'')),el('span',null,ex.areaName+' · '+ex.problem.topic),el('span','dots','●'.repeat(ex.problem.difficulty)+'○'.repeat(Math.max(0,3-ex.problem.difficulty))));
+    c.append(tags);
+    if(ex.status==='open')c.append(solver(ex.problem,async(ok,given)=>{const r={...clone(ex),given:given==null?null:String(given),gaveUp:given==null,status:ok?'correct':'wrong',solvedAt:Date.now()};await saveRec(r);renderStats();renderMoreBar()}));
+    else{const p=ex.problem;c.append(el('div','q',p.question),el('p','res',(ex.status==='correct'?'○ 정답':'✕ 오답')+' · 정답: '+(p.type==='choice'?p.answer+'번':p.answer)));const s=el('div','box');s.append(el('h4',null,'풀이'),document.createTextNode(p.solution));c.append(s);tex(c)}
+    m.append(c)}
+}
+function renderMoreBar(){const bar=$('#more .more');if(!bar||!bar.querySelector('button'))return renderMore();const n=todayCount();bar.querySelector('.msg').textContent='오늘 '+n+'문제 풀었어. 더 풀고 싶으면 계속!';const b=bar.querySelector('button');b.disabled=exBusy||!sample||(ex&&ex.status==='open')}
+async function makeExtra(sel){
+  if(exBusy)return;exBusy=true;
+  const ids=settings.areas.length?settings.areas:DEF.areas;
+  const area=AREAS.find(a=>a.id===sel)||AREAS.find(a=>a.id===ids[Math.floor(Math.random()*ids.length)])||AREAS[0];
+  const m=$('#more');renderMoreBar();
+  const ld=el('div','card');ld.style.marginTop='10px';ld.innerHTML='<div class="loading"><div class="bar"></div><div class="bar" style="width:75%"></div><p class="msg"></p></div>';ld.querySelector('.msg').textContent=area.name+' 추가 문제를 출제하고 검산하는 중… (30초쯤)';
+  const old=m.querySelector('.card');if(old)old.remove();m.append(ld);
+  try{const p=await generate(area);const n=Object.values(days).filter(y=>y&&y.extra&&y.date===TODAY).length+1;
+    const r={key:'x-'+TODAY+'-'+Date.now(),extra:true,n,date:TODAY,area:area.id,areaName:area.name,problem:p,status:'open',given:null,createdAt:Date.now()};
+    ex=r;exBusy=false;await saveRec(r);renderMore()}
+  catch(e){console.warn(e);exBusy=false;ld.innerHTML='';ld.append(el('p','msg',e&&e.code==='rate_limited'?'오늘 출제 한도를 다 썼어. 내일 다시 풀자!':'출제에 실패했어. 다시 눌러줘.'));renderMoreBar()}
+}
+
+/* ---- 오답노트 ---- */
+let nfilter='todo';const openNotes=new Set();
+const nstate=r=>(r.note&&r.note.state)||'open';
+const keyOf=r=>r.key||('d-'+r.date);
+async function saveRec(r){const k=keyOf(r);days[k]=r;if(k==='d-'+TODAY)cur=r;if(r.extra&&ex&&keyOf(ex)===k)ex=r;await sSet(k,r)}
+function solver(p,onAnswer){
+  const w=el('div');w.append(el('div','q',p.question));
+  let chosen=null;const row=el('div','row');const sub=el('button','b','채점하기');sub.disabled=true;
+  if(p.type==='choice'){const g=el('div','choices');p.choices.forEach((c,i)=>{const b=el('button','ch');b.type='button';b.append(el('span','n',String(i+1)),el('span',null,c));b.onclick=()=>{chosen=String(i+1);g.querySelectorAll('.ch').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');sub.disabled=false};g.append(b)});w.append(g)}
+  else{const f=el('div','short'),inp=el('input');inp.type='text';inp.placeholder='정답 (정수 또는 a/b)';inp.autocomplete='off';inp.oninput=()=>{chosen=inp.value.trim();sub.disabled=!chosen};inp.onkeydown=e=>{if(e.key==='Enter'&&chosen)sub.click()};f.append(inp);w.append(f)}
+  const finish=given=>{let ok=false;if(given!=null){try{ok=correct(p,given)}catch(e){}}
+    w.querySelectorAll('button,input').forEach(x=>x.disabled=true);
+    if(p.type==='choice')w.querySelectorAll('.ch').forEach((b,i)=>{if(String(i+1)===String(parseInt(p.answer)))b.classList.add('ok');else if(String(i+1)===String(given))b.classList.add('no')});
+    row.remove();w.append(el('p','res',(ok?'○ 정답!':'✕ '+(given==null?'풀이 확인':'오답'))+' · 정답: '+(p.type==='choice'?p.answer+'번':p.answer)));
+    const s=el('div','box');s.append(el('h4',null,'풀이'),document.createTextNode(p.solution));w.append(s);tex(w);onAnswer(ok,given)};
+  sub.onclick=()=>finish(chosen);
+  const hb=el('button','b g','힌트');hb.onclick=()=>{const h=el('div','box hint');h.append(el('h4',null,'힌트'),document.createTextNode(p.hint));row.after(h);tex(h);hb.disabled=true};
+  const gb=el('button','b g','풀이 보기');gb.onclick=()=>finish(null);
+  row.append(sub);if(p.hint)row.append(hb);row.append(gb);w.append(row);tex(w);return w}
+
+function noteBody(r,box){
+  box.innerHTML='';const st=nstate(r),note=r.note||{};
+  if(st==='open'){
+    box.append(el('p','sub','틀린 문제 다시 풀기'+(note.retries?' · '+note.retries+'번째 재도전':'')));
+    box.append(solver(r.problem,async ok=>{const n=clone(r);n.note={...(n.note||{}),retries:(note.retries||0)+1,state:ok?'fixed':'open',similar:note.similar||[]};await saveRec(n);
+      const nx=el('div','row');const b=el('button','b',ok?'고쳤다! 비슷한 유형 문제 풀기':'다시 풀기');b.onclick=()=>{if(ok)makeSimilar(n,box);else noteBody(n,box)};nx.append(b);box.append(nx);renderNotes(true)}));
+  }else{
+    const list=note.similar||[];
+    if(st==='fixed')box.append(el('p','sub','원래 문제는 고쳤어. 비슷한 유형 문제까지 맞히면 완료!'));
+    else box.append(el('p','sub','완료한 문제 · 유사 문제 '+list.filter(x=>x.status==='correct').length+'개 정답'));
+    const pending=list.findIndex(x=>x.status==='open');
+    if(st==='fixed'&&pending>=0){box.append(el('p','sub','유사 문제 '+(pending+1)));box.append(similarSolver(r,pending,box))}
+    else{const row=el('div','row');const b=el('button','b'+(st==='mastered'?' g':''),st==='mastered'?'비슷한 유형 하나 더 풀기':'비슷한 유형 문제 내기');b.onclick=()=>makeSimilar(r,box);row.append(b);
+      const ob=el('button','b g','원래 문제 보기');ob.onclick=()=>{const s=el('div','box');s.append(el('h4',null,'원래 문제'),document.createTextNode(r.problem.question+(r.problem.type==='choice'?'\n\n'+r.problem.choices.map((c,i)=>(i+1)+') '+c).join('\n'):'')+'\n\n'),el('h4',null,'정답: '+r.problem.answer),el('h4',null,'풀이'),document.createTextNode(r.problem.solution));row.after(s);tex(s);ob.disabled=true};row.append(ob);box.append(row)}
+  }
+}
+function similarSolver(r,i,box){
+  return solver(r.note.similar[i].problem,async(ok,given)=>{const n=clone(r);n.note.similar[i].status=ok?'correct':'wrong';n.note.similar[i].given=given;if(ok)n.note.state='mastered';await saveRec(n);
+    const nx=el('div','row');const b=el('button','b',ok?'완료! 하나 더 풀기':'비슷한 유형 다시 내기');b.onclick=()=>makeSimilar(n,box);nx.append(b);box.append(nx);renderNotes(true)})}
+async function makeSimilar(r,box){
+  if(!sample){box.append(el('p','msg','이 화면에선 Claude 출제 기능을 쓸 수 없어.'));return}
+  box.innerHTML='<div class="loading"><div class="bar"></div><div class="bar" style="width:70%"></div><p class="msg">비슷한 유형 문제를 만들고 검산하는 중… (30초쯤)</p></div>';
+  try{const p=await similar(r);const n=clone(r);n.note={...(n.note||{state:'fixed'})};if(n.note.state==='open')n.note.state='fixed';n.note.similar=[...(n.note.similar||[]),{problem:p,status:'open',createdAt:Date.now()}];await saveRec(n);noteBody(n,box);renderNotes(true)}
+  catch(e){console.warn(e);box.innerHTML='';box.append(el('p','msg',e&&e.code==='rate_limited'?'오늘 출제 한도를 다 썼어. 내일 다시 풀자!':'출제에 실패했어.'));const row=el('div','row'),b=el('button','b','다시 시도');b.onclick=()=>makeSimilar(r,box);row.append(b);box.append(row)}
+}
+function renderNotes(keep){
+  const ul=$('#notes');
+  const all=Object.values(days).filter(d=>d&&d.problem&&d.status==='wrong').sort((a,b)=>a.date<b.date?1:-1);
+  const todo=all.filter(d=>nstate(d)!=='mastered'),done=all.filter(d=>nstate(d)==='mastered');
+  document.querySelector('.ntabs [data-f=todo]').textContent='고칠 문제 '+todo.length;
+  document.querySelector('.ntabs [data-f=done]').textContent='완료 '+done.length;
+  if(keep)return;
+  ul.innerHTML='';const list=nfilter==='todo'?todo:done;
+  if(!list.length){const li=el('li','msg',nfilter==='todo'?(all.length?'고칠 문제를 다 끝냈어!':'틀린 문제가 생기면 여기 모여.'):'아직 완료한 문제가 없어.');li.style.padding='12px 14px';ul.append(li);return}
+  list.forEach(r=>{const li=el('li'),h=el('button','nh');h.type='button';const st=nstate(r);
+    h.append(el('span','badge'+(st==='fixed'?' f':st==='mastered'?' m':''),st==='open'?'오답':st==='fixed'?'유사 문제':'완료'),el('span','d',r.date.slice(5).replace('-','.')),el('span','tp',(r.extra?'추가 · ':'')+r.areaName+' · '+r.problem.topic));
+    const box=el('div','nb');h.setAttribute('aria-expanded','false');
+    h.onclick=()=>{const k=keyOf(r);if(box.parentNode){box.remove();openNotes.delete(k);h.setAttribute('aria-expanded','false')}else{noteBody(days[k],box);li.append(box);openNotes.add(k);h.setAttribute('aria-expanded','true')}};
+    li.append(h);ul.append(li)});
+}
+document.querySelectorAll('.ntabs button').forEach(b=>b.onclick=()=>{nfilter=b.dataset.f;document.querySelectorAll('.ntabs button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderNotes()});
+
+/* ---- stats ---- */
+function renderStats(){
+  if(!$('#more .card')||!ex||ex.status!=='open')renderMoreBar();
+  renderNotes(document.querySelector('#notes .nb')!=null);
+  const list=Object.values(days).filter(d=>d&&d.date);
+  const solved=list.filter(d=>d.status==='correct'||d.status==='wrong');
+  const corr=solved.filter(d=>d.status==='correct').length;
+  $('#rate').textContent=solved.length?Math.round(corr/solved.length*100)+'%':'–';
+  let st=0;const d=new Date(now);const has=k=>{const x=days['d-'+k];return x&&x.status!=='open'};
+  if(!has(dkey(d)))d.setDate(d.getDate()-1);
+  while(has(dkey(d))){st++;d.setDate(d.getDate()-1)}
+  $('#streak').textContent=st;
+  const cal=$('#cal');cal.innerHTML='';
+  for(let i=29;i>=0;i--){const x=new Date(now);x.setDate(x.getDate()-i);const k=dkey(x),r=days['d-'+k];const c=el('div','cell',String(x.getDate()));
+    if(r&&r.status==='correct')c.classList.add('c');else if(r&&r.status==='wrong')c.classList.add('w');if(i===0)c.classList.add('t');const cnt=Object.values(days).filter(y=>y&&y.date===k&&y.status&&y.status!=='open').length;c.title=k+(cnt?' · '+cnt+'문제':'');if(cnt>1)c.textContent=x.getDate()+'+';cal.append(c)}
+  const acc=$('#acc');acc.innerHTML='';
+  const by={};solved.forEach(s=>{(by[s.area]=by[s.area]||{n:0,c:0}).n++;if(s.status==='correct')by[s.area].c++});
+  const rows=AREAS.filter(a=>by[a.id]);
+  if(!rows.length)acc.append(el('p','msg','아직 기록이 없어.'));
+  rows.forEach(a=>{const v=by[a.id],r=el('div','ar');const t=el('div','tr'),i=el('i');i.style.width=Math.round(v.c/v.n*100)+'%';t.append(i);r.append(el('span',null,a.name),t,el('span','v',v.c+'/'+v.n+' · '+Math.round(v.c/v.n*100)+'%'));acc.append(r)});
+  const h=$('#hist');h.innerHTML='';
+  const past=list.filter(x=>keyOf(x)!=='d-'+TODAY&&x.problem&&x.status!=='open').sort((a,b)=>a.date<b.date?1:-1).slice(0,20);
+  if(!past.length)h.append(el('li','msg','지난 문제가 여기 쌓여.')),h.lastChild.style.padding='10px 14px';
+  past.forEach(x=>{const li=el('li'),b=el('button');b.type='button';b.append(el('span','r',x.status==='correct'?'○':x.status==='wrong'?'✕':'–'),el('span','d',x.date.slice(5).replace('-','.')),el('span','tp',(x.extra?'추가 · ':'')+x.areaName+' · '+x.problem.topic));
+    b.onclick=()=>{let box=li.querySelector('.box');if(box){box.remove();return}box=el('div','box');box.style.margin='0 14px 14px';box.append(el('h4',null,'문제'),document.createTextNode(x.problem.question+(x.problem.type==='choice'?'\n\n'+x.problem.choices.map((c,i)=>(i+1)+') '+c).join('\n'):'')+'\n\n'),el('h4',null,'정답: '+x.problem.answer+(x.given?' · 내 답: '+x.given:'')),el('h4',null,'풀이'),document.createTextNode(x.problem.solution));li.append(box);tex(box)};
+    li.append(b);h.append(li)});
+}
+
+/* ---- settings ---- */
+function renderSettings(){
+  const a=$('#areas');a.innerHTML='';AREAS.forEach(x=>{const l=el('label'),c=el('input');c.type='checkbox';c.name='area';c.value=x.id;c.checked=settings.areas.includes(x.id);l.append(c,document.createTextNode(x.name));a.append(l)});
+  const v=$('#levels');v.innerHTML='';LEVELS.forEach(x=>{const l=el('label'),c=el('input');c.type='radio';c.name='level';c.value=x.id;c.checked=settings.level===x.id;l.append(c,document.createTextNode(x.name));v.append(l)});
+}
+$('#sform').addEventListener('submit',async e=>{e.preventDefault();const ar=[...document.querySelectorAll('input[name=area]:checked')].map(i=>i.value);if(!ar.length){$('#smsg').textContent='영역을 하나 이상 골라줘.';return}
+  settings={areas:ar,level:(document.querySelector('input[name=level]:checked')||{}).value||'2'};await sSet('settings',settings);$('#smsg').textContent='저장했어. 내일 문제부터 적용돼.'});
+
+/* ---- auth & boot ---- */
+let signup=false,booted=false;
+function showAuth(){$('#mainv').hidden=true;$('#authv').hidden=false}
+$('#atoggle').onclick=()=>{signup=!signup;$('#abtn').textContent=signup?'회원가입':'로그인';$('#atoggle').textContent=signup?'이미 계정이 있어? 로그인':'계정이 없어? 회원가입';$('#apw').autocomplete=signup?'new-password':'current-password';$('#amsg').textContent=''};
+$('#aform').addEventListener('submit',async e=>{e.preventDefault();const email=$('#aemail').value.trim(),password=$('#apw').value;$('#abtn').disabled=true;$('#amsg').textContent=signup?'가입하는 중…':'로그인하는 중…';
+  try{if(signup){const {data,error}=await sb.auth.signUp({email,password});if(error)throw error;if(!data.session){$('#amsg').textContent='확인 메일을 보냈어. 메일의 링크를 누른 뒤 로그인해줘.';return}}
+    else{const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}}
+  catch(err){$('#amsg').textContent=/Invalid login/i.test(err.message||'')?'이메일이나 비밀번호가 틀렸어.':/registered/i.test(err.message||'')?'이미 가입된 이메일이야.':'실패했어: '+(err.message||'')}
+  finally{$('#abtn').disabled=false}});
+$('#logout').onclick=async()=>{await sb.auth.signOut()};
+let delStep=0;
+$('#delacct').onclick=async()=>{
+  if(delStep===0){delStep=1;$('#delacct').textContent='정말 삭제할게 (되돌릴 수 없음)';$('#delmsg').textContent='모든 기록과 오답노트가 지워지고 복구할 수 없어. 한 번 더 누르면 삭제돼.';return}
+  $('#delacct').disabled=true;$('#delmsg').textContent='삭제하는 중…';
+  const {error}=await sb.functions.invoke('delete-account',{body:{}});
+  if(error){$('#delmsg').textContent='삭제에 실패했어. 다시 시도해줘.';$('#delacct').disabled=false;return}
+  await sb.auth.signOut();$('#amsg').textContent='계정을 삭제했어.'};
+
+async function boot(user){
+  uid=user.id;sample=true;$('#who').textContent=user.email||'';
+  $('#authv').hidden=true;$('#mainv').hidden=false;
+  const timer=setTimeout(()=>{if(!cur)$('#body .msg')&&($('#body .msg').textContent='기록 서버 응답이 늦어. 잠시만…')},10000);
+  try{const st=await sGet('settings');if(st&&Array.isArray(st.areas))settings={...DEF,...st};days=await sAll()}catch(e){console.warn(e);$('#body').innerHTML='';$('#body').append(el('p','msg','기록을 불러오지 못했어. 인터넷 연결을 확인하고 앱을 다시 열어줘.'));clearTimeout(timer);return}
+  clearTimeout(timer);
+  cur=days['d-'+TODAY]||null;
+  ex=Object.values(days).filter(y=>y&&y.extra&&y.date===TODAY).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0]||null;
+  renderSettings();renderMore();renderStats();renderCard();
+}
+(()=>{
+  const C=window.APP_CONFIG||{};
+  if(!window.supabase||!C.SUPABASE_URL||/YOUR-/.test(C.SUPABASE_URL)){$('#authv').hidden=false;$('#amsg').textContent='config.js에 Supabase 주소와 키를 넣어줘.';$('#abtn').disabled=true;return}
+  sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  sb.auth.onAuthStateChange((ev,session)=>{
+    if(session&&session.user){if(!booted||uid!==session.user.id){booted=true;const u=session.user;setTimeout(()=>boot(u),0)}}
+    else{booted=false;uid=null;days={};cur=null;ex=null;delStep=0;$('#delacct').textContent='계정 삭제';$('#delacct').disabled=false;$('#delmsg').textContent='';showAuth()}
+  });
+})();
+}
+</script>
+</body>
+</html>

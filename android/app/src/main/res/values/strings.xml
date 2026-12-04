@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">수학 문제 은행</string>
+    <string name="title_activity_main">수학 문제 은행</string>
+    <string name="package_name">com.liau.mathbank</string>
+    <string name="custom_url_scheme">com.liau.mathbank</string>
+</resources>

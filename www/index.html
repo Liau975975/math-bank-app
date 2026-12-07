@@ -161,6 +161,19 @@ input[type=password]{font-family:system-ui,-apple-system,"Segoe UI","Malgun Goth
 .code{text-align:center;font-size:28px!important;letter-spacing:.45em;font-family:system-ui,sans-serif!important}
 .between{justify-content:space-between;margin:0}
 @media(max-width:820px){.authwrap{grid-template-columns:minmax(0,1fr);gap:22px;align-content:start}.brand ul{display:none}.brand{text-align:center}.brand h1{margin-top:10px}.brand img{width:60px;height:60px}}
+/* 화면 전환 효과 */
+@keyframes fxIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fxSide{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes fxPop{0%{opacity:0;transform:scale(.96)}100%{opacity:1;transform:none}}
+.fx{animation:fxIn .42s cubic-bezier(.2,.8,.2,1) both}
+.fxs{animation:fxSide .34s cubic-bezier(.2,.8,.2,1) both}
+.fxp{animation:fxPop .36s cubic-bezier(.2,.8,.2,1) both}
+.stg>*{animation:fxIn .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*70ms)}
+.b,.ch,.atabs button,.ntabs button,.tracks button{transition:transform .12s ease,box-shadow .2s ease,background-color .2s ease,border-color .2s ease}
+.b:active:not(:disabled),.ch:active:not(:disabled),.tracks button:active{transform:scale(.97)}
+.tracks button:hover,.ch:hover:not(:disabled){box-shadow:0 6px 18px -10px rgba(0,0,0,.35)}
+details[open]>*:not(summary){animation:fxIn .3s ease both}
+@media(prefers-reduced-motion:reduce){.fx,.fxs,.fxp,.stg>*,details[open]>*:not(summary){animation:none}.b:active,.ch:active{transform:none}}
 .ntabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .ntabs button{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 14px "HeirOfLight";cursor:pointer}
 .ntabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
@@ -780,6 +793,23 @@ async function boot(user){
     else{booted=false;uid=null;days={};cur=null;ex=null;delStep=0;$('#delacct').textContent='계정 삭제';$('#delacct').disabled=false;$('#delmsg').textContent='';showAuth()}
   });
 })();
+}
+
+/* ---- 화면 전환 효과 ---- */
+{
+  const fx=(el,c='fx')=>{if(!el)return;el.classList.remove('fx','fxs','fxp');void el.offsetWidth;el.classList.add(c)};
+  const stagger=v=>{[...v.children].forEach((c,i)=>c.style.setProperty('--i',Math.min(i,8)));v.classList.remove('stg');void v.offsetWidth;v.classList.add('stg');setTimeout(()=>v.classList.remove('stg'),1400)};
+  const pending=new Set();let raf=0;
+  const queue=(el,c)=>{pending.add([el,c]);if(!raf)raf=requestAnimationFrame(()=>{raf=0;const seen=new Set();pending.forEach(([e,k])=>{if(!seen.has(e)){seen.add(e);fx(e,k)}});pending.clear()})};
+  const mo=new MutationObserver(ms=>{for(const m of ms){const t=m.target;
+    if(m.type==='attributes'){if(t.hidden)continue;
+      if(t.id==='mainv'||t.id==='placev')stagger(t);
+      else if(t.id==='authv'){const c=t.querySelector('.acard'),b=t.querySelector('.brand');fx(b);fx(c,'fxp')}
+      else queue(t,'fxs')}
+    else if(m.addedNodes.length)queue(t,t.id==='pbody'?'fxs':'fx')}});
+  ['mainv','placev','authv','aform','uform','oform','rform'].forEach(id=>{const e=document.getElementById(id);if(e)mo.observe(e,{attributes:true,attributeFilter:['hidden']})});
+  ['pbody','body','more'].forEach(id=>{const e=document.getElementById(id);if(e)mo.observe(e,{childList:true})});
+  document.addEventListener('click',e=>{const b=e.target.closest('.nh');if(b)setTimeout(()=>{const nb=b.parentElement.querySelector('.nb');if(nb)fx(nb)},0)});
 }
 </script>
 </body>

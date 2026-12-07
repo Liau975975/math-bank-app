@@ -152,6 +152,13 @@ input[type=password]{font-family:system-ui,-apple-system,"Segoe UI","Malgun Goth
     <button class="link" type="button" id="atoggle">계정이 없어? 회원가입</button>
     <p class="msg" id="amsg" role="status"></p>
   </form>
+  <form id="oform" hidden>
+    <p id="otxt"></p>
+    <input type="text" id="ocode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="8" placeholder="인증코드 6자리" required style="font-size:24px;letter-spacing:.4em;text-align:center">
+    <button class="b" type="submit" id="obtn">인증하고 시작하기</button>
+    <div class="row" style="margin:0;justify-content:space-between"><button class="link" type="button" id="oresend">코드 다시 받기</button><button class="link" type="button" id="oback">← 처음으로</button></div>
+    <p class="msg" id="omsg" role="status"></p>
+  </form>
 </div>
 <div class="wrap" id="placev" hidden>
   <div class="date" id="ptitle">시작하기<small id="psub">몇 가지만 물어볼게</small></div>
@@ -603,11 +610,22 @@ function enterMain(openSettings){$('#placev').hidden=true;$('#mainv').hidden=fal
 /* ---- auth & boot ---- */
 let signup=false,booted=false;
 function showAuth(){$('#mainv').hidden=true;$('#placev').hidden=true;$('#authv').hidden=false}
+let otpEmail='',cool=0,coolT=null;
+function startCool(){cool=60;clearInterval(coolT);const b=$('#oresend');const tick=()=>{b.disabled=cool>0;b.textContent=cool>0?'코드 다시 받기 ('+cool+'초)':'코드 다시 받기';if(cool--<=0)clearInterval(coolT)};tick();coolT=setInterval(tick,1000)}
+function showOtp(email,noSend){otpEmail=email;$('#aform').hidden=true;$('#oform').hidden=false;$('#otxt').textContent=email+'로 6자리 인증코드를 보냈어. 메일함(스팸함도)을 확인하고 코드를 넣어줘.';$('#omsg').textContent='';$('#ocode').value='';$('#ocode').focus();if(!noSend)startCool();else{$('#otxt').textContent=email+'는 아직 인증 전이야. 받은 6자리 코드를 넣거나, 코드 다시 받기를 눌러줘.';cool=0;$('#oresend').disabled=false}}
+$('#oback').onclick=()=>{$('#oform').hidden=true;$('#aform').hidden=false};
+$('#ocode').oninput=()=>{$('#ocode').value=$('#ocode').value.replace(/\D/g,'')};
+$('#oform').addEventListener('submit',async e=>{e.preventDefault();const token=$('#ocode').value.trim();if(token.length<6){$('#omsg').textContent='6자리 숫자를 넣어줘.';return}
+  $('#obtn').disabled=true;$('#omsg').textContent='확인하는 중…';
+  try{let r=await sb.auth.verifyOtp({email:otpEmail,token,type:'signup'});if(r.error)r=await sb.auth.verifyOtp({email:otpEmail,token,type:'email'});if(r.error)throw r.error;$('#omsg').textContent='인증 완료!';$('#oform').hidden=true;$('#aform').hidden=false}
+  catch(err){$('#omsg').textContent=/expired|invalid/i.test(err.message||'')?'코드가 틀렸거나 만료됐어. 다시 확인하거나 새 코드를 받아줘.':'인증 실패: '+(err.message||'')}
+  finally{$('#obtn').disabled=false}});
+$('#oresend').onclick=async()=>{if(cool>0)return;$('#omsg').textContent='새 코드를 보내는 중…';const {error}=await sb.auth.resend({type:'signup',email:otpEmail});$('#omsg').textContent=error?(/seconds|rate/i.test(error.message)?'잠시 뒤에 다시 눌러줘.':'보내기 실패: '+error.message):'새 코드를 보냈어.';startCool()};
 $('#atoggle').onclick=()=>{signup=!signup;$('#abtn').textContent=signup?'회원가입':'로그인';$('#atoggle').textContent=signup?'이미 계정이 있어? 로그인':'계정이 없어? 회원가입';$('#apw').autocomplete=signup?'new-password':'current-password';$('#amsg').textContent=''};
 $('#aform').addEventListener('submit',async e=>{e.preventDefault();const email=$('#aemail').value.trim(),password=$('#apw').value;$('#abtn').disabled=true;$('#amsg').textContent=signup?'가입하는 중…':'로그인하는 중…';
-  try{if(signup){const {data,error}=await sb.auth.signUp({email,password});if(error)throw error;if(!data.session){$('#amsg').textContent='확인 메일을 보냈어. 메일의 링크를 누른 뒤 로그인해줘.';return}}
+  try{if(signup){const {data,error}=await sb.auth.signUp({email,password});if(error)throw error;if(!data.session){showOtp(email);return}}
     else{const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}}
-  catch(err){$('#amsg').textContent=/Invalid login/i.test(err.message||'')?'이메일이나 비밀번호가 틀렸어.':/registered/i.test(err.message||'')?'이미 가입된 이메일이야.':'실패했어: '+(err.message||'')}
+  catch(err){const m=err.message||'';$('#amsg').textContent=/Invalid login/i.test(m)?'이메일이나 비밀번호가 틀렸어.':/not confirmed/i.test(m)?'아직 이메일 인증 전이야. 메일로 받은 6자리 코드를 넣어줘.':/registered/i.test(m)?'이미 가입된 이메일이야. 로그인해줘.':/seconds|rate limit/i.test(m)?'메일을 너무 자주 요청했어. 1분쯤 뒤에 다시 눌러줘.':'실패했어: '+m;if(/not confirmed/i.test(m))showOtp(email,true)}
   finally{$('#abtn').disabled=false}});
 $('#retest').onclick=()=>showPlace();
 $('#pwtog').onclick=()=>{const i=$('#apw'),show=i.type==='password';i.type=show?'text':'password';$('#pwtog').textContent=show?'숨기기':'보기';$('#pwtog').setAttribute('aria-label',show?'비밀번호 숨기기':'비밀번호 보기')};

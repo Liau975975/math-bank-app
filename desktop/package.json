@@ -1,6 +1,6 @@
 {
   "name": "math-bank-desktop",
-  "productName": "수학 문제 은행",
+  "productName": "MathBank",
   "version": "1.0.0",
   "description": "수학 문제 은행 with Claude — Windows·Mac",
   "main": "main.js",
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "com.liau.mathbank",
-    "productName": "수학 문제 은행",
+    "productName": "MathBank",
     "artifactName": "MathBank-${version}-${os}-${arch}.${ext}",
     "files": [
       "main.js"
@@ -41,7 +41,10 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "extendInfo": {
+        "CFBundleDisplayName": "수학 문제 은행"
+      }
     },
     "win": {
       "target": [
@@ -52,11 +55,13 @@
             "arm64"
           ]
         }
-      ]
+      ],
+      "executableName": "MathBank"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "executableName": "MathBank"
   }
 }

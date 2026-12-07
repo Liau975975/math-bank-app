@@ -19,15 +19,44 @@
     "appId": "com.liau.mathbank",
     "productName": "수학 문제 은행",
     "artifactName": "MathBank-${version}-${os}-${arch}.${ext}",
-    "files": ["main.js"],
-    "extraResources": [{ "from": "../www", "to": "www" }],
+    "files": [
+      "main.js"
+    ],
+    "extraResources": [
+      {
+        "from": "../www",
+        "to": "www"
+      }
+    ],
     "mac": {
       "category": "public.app-category.education",
-      "target": [{ "target": "dmg", "arch": ["universal"] }]
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
     },
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64", "arm64"] }]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ]
     },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }

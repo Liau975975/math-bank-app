@@ -76,6 +76,14 @@ async function callClaude(prompt: string) {
   return JSON.parse(text.slice(a, b + 1));
 }
 
+// 실력 진단용 사다리: 쉬운 단계 → 어려운 단계
+const RUNGS: [string, string][] = [["mid","1"],["mid","2"],["h1","1"],["h1","2"],["m2","2"],["calc","2"],["calc","3"],["ucalc","2"],["umulti","2"],["ulin","3"]];
+async function makeOne(prompt: string, topic: string, level: string) {
+  let p = await callClaude(prompt);
+  if (p && badMath(p)) p = await callClaude(prompt + "\n\n주의: 직전 출력에서 $ 밖에 수식 표기가 있었어. 모든 수식·숫자·변수를 빠짐없이 $...$ LaTeX로 감싸서 다시 출력해.");
+  return normalize(p, topic, level);
+}
+
 function normalize(p: any, fallbackTopic: string, level: string) {
   if (!p || !p.question || !p.answer) throw new Error("bad");
   if (p.type === "choice" && (!Array.isArray(p.choices) || p.choices.length < 2)) p.type = "short";
@@ -93,10 +101,23 @@ Deno.serve(async (req) => {
     if (!user) return json({error: "unauthorized"}, 401);
 
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    const { count } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).gte("created_at", since);
+    const { count } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).neq("mode", "placement").gte("created_at", since);
     if ((count ?? 0) >= DAILY_LIMIT) return json({error: "rate_limited"}, 429);
 
     const body = await req.json();
+    if (body.mode === "placement") {
+      const { count: pc } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).eq("mode", "placement").gte("created_at", since);
+      if ((pc ?? 0) >= 3) return json({error: "rate_limited"}, 429);
+      await admin.from("gen_log").insert({user_id: user.id, mode: "placement"});
+      const note = "\n\n[실력 진단평가용 문항] 이 단계 학습자의 실력을 가늠할 대표 문항으로, 5지선다(choice)로 만들고 3~5분 안에 풀 수 있는 분량으로 해.";
+      const res = await Promise.allSettled(RUNGS.map(([aid, lv]) => {
+        const a = AREAS.find((x: any) => x.id === aid)!;
+        return makeOne(dailyPrompt(a, LEVELS[lv], []) + note, a.name, lv).then((p) => ({...p, area: a.id, areaName: a.name}));
+      }));
+      const problems = res.map((r) => r.status === "fulfilled" ? r.value : null);
+      if (problems.filter(Boolean).length < 5) return json({error: "failed"}, 500);
+      return json({problems});
+    }
     const area = AREAS.find((a: any) => a.id === body.area) || AREAS[0];
     const level = LEVELS[body.level] ? String(body.level) : "2";
     let prompt: string, topic: string;
@@ -111,9 +132,7 @@ Deno.serve(async (req) => {
       topic = area.name;
     }
     await admin.from("gen_log").insert({user_id: user.id, mode: body.mode === "similar" ? "similar" : "daily"});
-    let p = await callClaude(prompt);
-    if (p && badMath(p)) p = await callClaude(prompt + "\n\n주의: 직전 출력에서 $ 밖에 수식 표기가 있었어. 모든 수식·숫자·변수를 빠짐없이 $...$ LaTeX로 감싸서 다시 출력해.");
-    return json({problem: normalize(p, topic, level)});
+    return json({problem: await makeOne(prompt, topic, level)});
   } catch (e) {
     console.error(e);
     return json({error: "failed"}, 500);

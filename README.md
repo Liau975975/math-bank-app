@@ -6,7 +6,7 @@ Capacitor로 웹 화면(`www/`)을 네이티브 앱으로 감싸고, 로그인·
 ```
 www/                      앱 화면 (index.html, KaTeX, supabase-js, config.js, privacy.html)
 supabase/schema.sql       DB 테이블 + RLS
-supabase/functions/       generate-problem (Claude API로 출제), delete-account (계정 삭제)
+supabase/functions/       generate-problem (Claude API로 출제·실력 진단 문항), delete-account (계정 삭제)
 android/  ios/            Capacitor 네이티브 프로젝트
 ```
 

@@ -4,7 +4,9 @@ name: build-apps
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["v*"]
+    paths: ["www/**", "desktop/**", "android/**", "assets/**", ".github/workflows/build.yml"]
 
 jobs:
   desktop:

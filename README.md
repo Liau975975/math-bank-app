@@ -59,3 +59,23 @@ Windows 설치 파일(.exe), Mac 설치 파일(.dmg), Android 테스트용 APK�
 - 앱 아이콘 1024×1024, 스크린샷, 앱 설명
 - AI 생성 콘텐츠 고지 (앱 안에 표시됨)
 - Apple 심사용 테스트 계정 (이메일/비밀번호) 하나 만들어서 제출 시 적기
+
+
+## 현재 운영 상태 (2026-12-07)
+
+| 항목 | 값 |
+|---|---|
+| 웹앱 | https://liau975975.github.io/math-bank-app/ (push하면 자동 배포) |
+| claude.ai 버전 | https://claude.ai/artifact/1Ngen9pkfRe13BTjgccw3x (사용자 본인 Claude로 출제, 공개) |
+| Supabase | 프로젝트 `math-bank-app` (서울), ref `fnyyvncamypaoyhtndbu` |
+| 설치 앱 | Actions → build-apps 아티팩트 (Windows·Mac·Android). 설치 앱은 웹앱 주소를 불러와서 재설치 없이 업데이트 |
+| 무료/구독 | 무료: 하루 1문제 + 실력 진단. 구독(pro): 추가 문제·유사 문제. `entitlements` 테이블에서 관리 |
+| 인증 메일 | Supabase 사용자 지정 SMTP. 메일 양식에 `{{ .Token }}`(6자리 코드) 사용 |
+
+### 사용자를 구독(pro)으로 바꾸기 (결제 붙기 전 임시)
+SQL Editor에서:
+```sql
+insert into public.entitlements (user_id, plan, note)
+select id, 'pro', '학원생' from auth.users where email = '이메일주소'
+on conflict (user_id) do update set plan = 'pro', updated_at = now();
+```

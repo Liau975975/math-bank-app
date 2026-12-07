@@ -177,7 +177,8 @@ button.b:disabled{opacity:.4}
 .mark{font-size:72px;color:var(--acc3);text-shadow:0 6px 20px rgba(255,79,122,.35)}
 .more{border-style:solid;border-color:var(--ring);border-radius:14px;background:var(--surface);backdrop-filter:blur(8px)}
 h2{display:flex;align-items:center;gap:10px;font-size:22px}
-h2::before{content:"∬";font:400 18px "KaTeX_Size1",serif;width:30px;height:30px;display:grid;place-items:center;border-radius:9px;color:#fff;background:linear-gradient(135deg,var(--acc1),var(--acc2));flex:none}
+h2:not([data-i])::before{display:none}
+h2::before{content:attr(data-i);font:italic 400 19px "KaTeX_Main",serif;width:30px;height:30px;display:grid;place-items:center;border-radius:9px;color:#fff;background:linear-gradient(135deg,var(--acc1),var(--acc2));flex:none}
 .cal{gap:6px}
 .cell{border-radius:10px;border-color:var(--ring);background:var(--surface);font-weight:600}
 .cell.c{background:linear-gradient(135deg,var(--acc1),var(--acc2));border-color:transparent;color:#fff}
@@ -237,18 +238,18 @@ input[type=text],select{border-radius:12px}
 
   <section id="more" style="margin-top:14px"></section>
 
-  <h2 id="nt">오답노트</h2>
+  <h2 id="nt" data-i="∂">오답노트</h2>
   <div class="ntabs" role="group" aria-label="오답노트 보기"><button type="button" data-f="todo" aria-pressed="true">고칠 문제</button><button type="button" data-f="done" aria-pressed="false">완료</button></div>
   <ul class="notes" id="notes"></ul>
 
-  <h2>최근 30일</h2>
+  <h2 data-i="Σ">최근 30일</h2>
   <div class="cal" id="cal"></div>
   <p class="legend">파란색 = 정답 · 분홍 = 오답 · 빈칸 = 안 푼 날 · 테두리 = 오늘</p>
 
-  <h2>영역별 정답률</h2>
+  <h2 data-i="π">영역별 정답률</h2>
   <div class="acc" id="acc"><p class="msg">아직 기록이 없어.</p></div>
 
-  <h2>지난 문제</h2>
+  <h2 data-i="∞">지난 문제</h2>
   <ul class="hist" id="hist"></ul>
 
   <details id="settings">

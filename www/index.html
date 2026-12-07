@@ -122,6 +122,45 @@ select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px sol
 .ai ul{margin:6px 0 0;padding-left:1.2em}
 input[type=password]{font-family:system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;letter-spacing:.12em}
 .pw{position:relative}.pw input{width:100%;padding-right:64px}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;padding:0 10px;border:0;background:none;color:var(--blue);font:inherit;font-size:14px;cursor:pointer}
+.authbg{position:fixed;inset:0;overflow:auto;background:radial-gradient(1200px 600px at 15% 10%,#2c3350 0%,transparent 60%),radial-gradient(900px 500px at 90% 90%,#3a2633 0%,transparent 55%),linear-gradient(160deg,#171a24,#0f1117);color:#eef0f6;z-index:5}
+.authbg::before{content:"";position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:28px 28px;pointer-events:none}
+.formulas span{position:fixed;font:400 clamp(18px,2.4vw,30px)/1 "KaTeX_Main","HeirOfLight",serif;color:rgba(159,234,249,.13);white-space:nowrap;animation:fl 14s ease-in-out infinite alternate;pointer-events:none}
+.formulas span:nth-child(2n){animation-duration:18s;color:rgba(255,160,150,.11)}.formulas span:nth-child(3n){animation-duration:22s}
+@keyframes fl{to{transform:translateY(-18px) rotate(-2deg)}}
+@media(prefers-reduced-motion:reduce){.formulas span{animation:none}}
+.authwrap{position:relative;min-height:100%;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,440px);gap:clamp(24px,6vw,80px);align-items:center;max-width:1040px;margin:0 auto;padding:calc(32px + env(safe-area-inset-top)) max(5vw,18px) calc(32px + env(safe-area-inset-bottom))}
+.brand img{border-radius:50%;box-shadow:0 10px 40px rgba(159,234,249,.18)}
+.brand h1{font:800 clamp(34px,5.4vw,56px)/1.08 "HeirOfLight",sans-serif;margin:18px 0 10px;letter-spacing:-.5px}
+.brand h1 span{display:block;font-size:.5em;color:#9feaf9;margin-top:8px;letter-spacing:0}
+.brand p{font-size:18px;color:#c7cbd6;margin:0 0 18px;text-wrap:balance;word-break:keep-all}
+.brand ul{list-style:none;padding:0;margin:0;display:grid;gap:10px;color:#c7cbd6}
+.brand li{padding-left:28px;position:relative}.brand li::before{content:"∬";position:absolute;left:0;color:#9feaf9;font-family:"KaTeX_Size1",serif}
+.brand b{color:#fff}
+.acard{background:#fff;color:#1b1f27;border-radius:16px;padding:clamp(22px,4vw,34px);box-shadow:0 30px 80px -20px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06)}
+.atabs{display:grid;grid-template-columns:1fr 1fr;background:#eef0f4;border-radius:10px;padding:4px;margin-bottom:20px}
+.atabs button{min-height:42px;border:0;border-radius:8px;background:none;font:700 15px "HeirOfLight",sans-serif;color:#69707d;cursor:pointer}
+.atabs button[aria-selected=true]{background:#fff;color:#1b1f27;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.acard form{display:grid;gap:12px}
+.acard .fl{display:grid;gap:6px;font-size:14px;font-weight:700;color:#3b414d}
+.acard input[type=email],.acard input[type=password],.acard input[type=text]{width:100%;min-height:48px;padding:10px 14px;border:1px solid #d4d8e0;border-radius:10px;background:#fafbfc;color:#1b1f27;font:400 16px "HeirOfLight",system-ui,sans-serif}
+.acard input[type=password]{font-family:system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;letter-spacing:.12em}
+.acard input:focus{outline:2px solid #6c8cff;outline-offset:1px;background:#fff}
+.acard .pw{position:relative;display:block}.acard .pw input{padding-right:64px}
+.acard .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;padding:0 10px;border:0;background:none;color:#2f5bd3;font:700 13px "HeirOfLight",sans-serif;cursor:pointer}
+.acard .b{background:#1b1f27;color:#fff;border-color:#1b1f27}
+.acard .b.big{min-height:50px;font-size:16px;border-radius:10px;margin-top:4px}
+.acard .b:disabled{opacity:.35}
+.acard .link{color:#2f5bd3;justify-self:start}
+.acard .msg{color:#69707d;margin:0;min-height:1.2em}
+.acard .ah{font:800 22px "HeirOfLight",sans-serif;margin:0}
+.rules{list-style:none;display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:-4px 0 0}
+.rules li{font-size:12px;padding:3px 9px;border-radius:99px;background:#f0f2f5;color:#8a909c}
+.rules li.ok{background:#e4f6ec;color:#17803d}.rules li.ok::before{content:"✓ "}
+.hint{font-size:13px;margin:-6px 0 0;min-height:1.2em}.hint.ok{color:#17803d}.hint.bad{color:#d93a3a}
+.agree{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#555c68;line-height:1.5}.agree input{margin-top:3px;accent-color:#1b1f27;width:16px;height:16px}.agree a{color:#2f5bd3}
+.code{text-align:center;font-size:28px!important;letter-spacing:.45em;font-family:system-ui,sans-serif!important}
+.between{justify-content:space-between;margin:0}
+@media(max-width:820px){.authwrap{grid-template-columns:minmax(0,1fr);gap:22px;align-content:start}.brand ul{display:none}.brand{text-align:center}.brand h1{margin-top:10px}.brand img{width:60px;height:60px}}
 .ntabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .ntabs button{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 14px "HeirOfLight";cursor:pointer}
 .ntabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
@@ -142,23 +181,71 @@ input[type=password]{font-family:system-ui,-apple-system,"Segoe UI","Malgun Goth
 </style>
 </head>
 <body>
-<div class="wrap auth" id="authv" hidden>
-  <h1>수학 문제 은행<br>with Claude</h1>
-  <p class="msg">매일 한 문제, Claude가 출제하는 수학 문제 은행</p>
-  <form id="aform">
-    <input type="email" id="aemail" placeholder="이메일" autocomplete="email" required>
-    <div class="pw"><input type="password" id="apw" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" minlength="6" required><button type="button" id="pwtog" aria-label="비밀번호 보기">보기</button></div>
-    <button class="b" type="submit" id="abtn">로그인</button>
-    <button class="link" type="button" id="atoggle">계정이 없어? 회원가입</button>
-    <p class="msg" id="amsg" role="status"></p>
-  </form>
-  <form id="oform" hidden>
-    <p id="otxt"></p>
-    <input type="text" id="ocode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="8" placeholder="인증코드 6자리" required style="font-size:24px;letter-spacing:.4em;text-align:center">
-    <button class="b" type="submit" id="obtn">인증하고 시작하기</button>
-    <div class="row" style="margin:0;justify-content:space-between"><button class="link" type="button" id="oresend">코드 다시 받기</button><button class="link" type="button" id="oback">← 처음으로</button></div>
-    <p class="msg" id="omsg" role="status"></p>
-  </form>
+<div class="authbg" id="authv" hidden>
+  <div class="formulas" aria-hidden="true">
+    <span style="left:6%;top:12%">∬<sub>D</sub> f dA</span><span style="left:70%;top:8%">e<sup>iπ</sup>+1=0</span>
+    <span style="left:12%;top:72%">∑ 1/n² = π²/6</span><span style="left:78%;top:68%">∂f/∂x</span>
+    <span style="left:42%;top:88%">det(A−λI)=0</span><span style="left:52%;top:4%">lim<sub>x→0</sub> sin x / x</span>
+    <span style="left:2%;top:42%">∫₀¹ x² dx</span><span style="left:88%;top:38%">√2</span><span style="left:30%;top:22%">a²+b²=c²</span>
+  </div>
+  <div class="authwrap">
+    <section class="brand">
+      <img src="icons/icon-192.png" alt="" width="72" height="72">
+      <h1>수학 문제 은행<span>with Claude</span></h1>
+      <p>매일 한 문제, Claude가 네 실력에 맞춰 출제해.</p>
+      <ul>
+        <li><b>실력 진단</b>으로 시작해서 딱 맞는 난이도로</li>
+        <li><b>오답노트</b>로 고치고 비슷한 유형까지 확인</li>
+        <li>초등부터 <b>대학수학</b>까지, 수식은 깔끔하게</li>
+      </ul>
+    </section>
+    <section class="acard">
+      <div class="atabs" role="tablist"><button type="button" role="tab" id="tabin" aria-selected="true">로그인</button><button type="button" role="tab" id="tabup" aria-selected="false">회원가입</button></div>
+
+      <form id="aform" novalidate>
+        <label class="fl">이메일<input type="email" id="aemail" placeholder="you@example.com" autocomplete="email" required></label>
+        <label class="fl">비밀번호<span class="pw"><input type="password" id="apw" placeholder="비밀번호" autocomplete="current-password" required><button type="button" class="eye" data-for="apw" aria-label="비밀번호 보기">보기</button></span></label>
+        <button class="b big" type="submit" id="abtn">로그인</button>
+        <button class="link" type="button" id="aforgot">비밀번호를 잊었어?</button>
+        <p class="msg" id="amsg" role="status"></p>
+      </form>
+
+      <form id="uform" hidden novalidate>
+        <label class="fl">이메일<input type="email" id="uemail" placeholder="you@example.com" autocomplete="email" required></label>
+        <label class="fl">비밀번호<span class="pw"><input type="password" id="upw" placeholder="8자 이상, 영문·숫자 포함" autocomplete="new-password" required><button type="button" class="eye" data-for="upw" aria-label="비밀번호 보기">보기</button></span></label>
+        <ul class="rules" id="urules"><li data-r="len">8자 이상</li><li data-r="alpha">영문 포함</li><li data-r="num">숫자 포함</li></ul>
+        <label class="fl">비밀번호 확인<span class="pw"><input type="password" id="upw2" placeholder="한 번 더 입력" autocomplete="new-password" required><button type="button" class="eye" data-for="upw2" aria-label="비밀번호 보기">보기</button></span></label>
+        <p class="hint" id="umatch"></p>
+        <label class="agree"><input type="checkbox" id="uagree"> <span><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의해 (문제와 풀이는 AI가 만들어)</span></label>
+        <button class="b big" type="submit" id="ubtn" disabled>가입하고 인증코드 받기</button>
+        <p class="msg" id="umsg" role="status"></p>
+      </form>
+
+      <form id="oform" hidden novalidate>
+        <h2 class="ah">이메일 인증</h2>
+        <p id="otxt"></p>
+        <input type="text" id="ocode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="000000" aria-label="인증코드">
+        <button class="b big" type="submit" id="obtn">인증하고 시작하기</button>
+        <div class="row between"><button class="link" type="button" id="oresend">코드 다시 받기</button><button class="link" type="button" id="oback">← 처음으로</button></div>
+        <p class="msg" id="omsg" role="status"></p>
+      </form>
+
+      <form id="rform" hidden novalidate>
+        <h2 class="ah">비밀번호 재설정</h2>
+        <p class="msg" id="rtxt">가입한 이메일을 넣으면 6자리 코드를 보내줄게.</p>
+        <label class="fl">이메일<input type="email" id="remail" autocomplete="email" required></label>
+        <button class="b big" type="button" id="rsend">코드 보내기</button>
+        <div id="rstep2" hidden>
+          <label class="fl">인증코드<input type="text" id="rcode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="000000"></label>
+          <label class="fl">새 비밀번호<span class="pw"><input type="password" id="rpw" placeholder="8자 이상, 영문·숫자 포함" autocomplete="new-password"><button type="button" class="eye" data-for="rpw" aria-label="비밀번호 보기">보기</button></span></label>
+          <label class="fl">새 비밀번호 확인<span class="pw"><input type="password" id="rpw2" autocomplete="new-password"><button type="button" class="eye" data-for="rpw2" aria-label="비밀번호 보기">보기</button></span></label>
+          <button class="b big" type="submit" id="rbtn">비밀번호 바꾸기</button>
+        </div>
+        <button class="link" type="button" id="rback">← 로그인으로</button>
+        <p class="msg" id="rmsg" role="status"></p>
+      </form>
+    </section>
+  </div>
 </div>
 <div class="wrap" id="placev" hidden>
   <div class="date" id="ptitle">시작하기<small id="psub">몇 가지만 물어볼게</small></div>
@@ -609,26 +696,59 @@ function enterMain(openSettings){$('#placev').hidden=true;$('#mainv').hidden=fal
 
 /* ---- auth & boot ---- */
 let signup=false,booted=false;
-function showAuth(){$('#mainv').hidden=true;$('#placev').hidden=true;$('#authv').hidden=false}
+function showAuth(){$('#mainv').hidden=true;$('#placev').hidden=true;$('#authv').hidden=false;authView('aform')}
 let otpEmail='',cool=0,coolT=null;
-function startCool(){cool=60;clearInterval(coolT);const b=$('#oresend');const tick=()=>{b.disabled=cool>0;b.textContent=cool>0?'코드 다시 받기 ('+cool+'초)':'코드 다시 받기';if(cool--<=0)clearInterval(coolT)};tick();coolT=setInterval(tick,1000)}
-function showOtp(email,noSend){otpEmail=email;$('#aform').hidden=true;$('#oform').hidden=false;$('#otxt').textContent=email+'로 6자리 인증코드를 보냈어. 메일함(스팸함도)을 확인하고 코드를 넣어줘.';$('#omsg').textContent='';$('#ocode').value='';$('#ocode').focus();if(!noSend)startCool();else{$('#otxt').textContent=email+'는 아직 인증 전이야. 받은 6자리 코드를 넣거나, 코드 다시 받기를 눌러줘.';cool=0;$('#oresend').disabled=false}}
-$('#oback').onclick=()=>{$('#oform').hidden=true;$('#aform').hidden=false};
-$('#ocode').oninput=()=>{$('#ocode').value=$('#ocode').value.replace(/\D/g,'')};
+const pwRules=v=>({len:v.length>=8,alpha:/[A-Za-z]/.test(v),num:/\d/.test(v)});
+const pwOK=v=>Object.values(pwRules(v)).every(Boolean);
+function authView(name){['aform','uform','oform','rform'].forEach(id=>$('#'+id).hidden=id!==name);const t=name==='aform'||name==='uform';$('.atabs').hidden=!t;$('#tabin').setAttribute('aria-selected',String(name==='aform'));$('#tabup').setAttribute('aria-selected',String(name==='uform'))}
+$('#tabin').onclick=()=>authView('aform');$('#tabup').onclick=()=>{authView('uform');if(!$('#uemail').value)$('#uemail').value=$('#aemail').value};
+document.querySelectorAll('.eye').forEach(b=>b.onclick=()=>{const i=$('#'+b.dataset.for),show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'숨기기':'보기';b.setAttribute('aria-label',show?'비밀번호 숨기기':'비밀번호 보기')});
+function uCheck(){const v=$('#upw').value,v2=$('#upw2').value,r=pwRules(v);document.querySelectorAll('#urules li').forEach(li=>li.classList.toggle('ok',r[li.dataset.r]));
+  const m=$('#umatch');if(!v2){m.textContent='';m.className='hint'}else if(v===v2){m.textContent='✓ 비밀번호가 같아';m.className='hint ok'}else{m.textContent='비밀번호가 서로 달라';m.className='hint bad'}
+  $('#ubtn').disabled=!(/.+@.+\..+/.test($('#uemail').value.trim())&&pwOK(v)&&v===v2&&$('#uagree').checked)}
+['uemail','upw','upw2'].forEach(id=>$('#'+id).addEventListener('input',uCheck));$('#uagree').addEventListener('change',uCheck);
+const errKo=m=>/Invalid login/i.test(m)?'이메일이나 비밀번호가 틀렸어.':/not confirmed/i.test(m)?'아직 이메일 인증 전이야.':/registered|already/i.test(m)?'이미 가입된 이메일이야. 로그인해줘.':/seconds|rate limit/i.test(m)?'메일을 너무 자주 요청했어. 1분쯤 뒤에 다시 해줘.':/weak|at least/i.test(m)?'비밀번호가 너무 약해.':/valid email|invalid email/i.test(m)?'이메일 형식이 맞지 않아.':'실패했어: '+m;
+function startCool(btn,label){cool=60;clearInterval(coolT);const tick=()=>{btn.disabled=cool>0;btn.textContent=cool>0?label+' ('+cool+'초)':label;if(cool--<=0)clearInterval(coolT)};tick();coolT=setInterval(tick,1000)}
+function showOtp(email,noSend){otpEmail=email;authView('oform');$('#omsg').textContent='';$('#ocode').value='';
+  $('#otxt').textContent=noSend?email+'는 아직 인증 전이야. 받은 6자리 코드를 넣거나 코드 다시 받기를 눌러줘.':email+'로 6자리 인증코드를 보냈어. 메일함(안 보이면 스팸함)을 확인해줘.';
+  if(noSend){cool=0;$('#oresend').disabled=false;$('#oresend').textContent='코드 다시 받기'}else startCool($('#oresend'),'코드 다시 받기');setTimeout(()=>$('#ocode').focus(),50)}
+document.querySelectorAll('.code').forEach(i=>i.addEventListener('input',()=>{i.value=i.value.replace(/\D/g,'')}));
+// 로그인
+$('#aform').addEventListener('submit',async e=>{e.preventDefault();const email=$('#aemail').value.trim(),password=$('#apw').value;
+  if(!email||!password){$('#amsg').textContent='이메일과 비밀번호를 넣어줘.';return}
+  $('#abtn').disabled=true;$('#amsg').textContent='로그인하는 중…';
+  try{const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}
+  catch(err){const m=err.message||'';$('#amsg').textContent=errKo(m);if(/not confirmed/i.test(m))showOtp(email,true)}
+  finally{$('#abtn').disabled=false}});
+// 회원가입
+$('#uform').addEventListener('submit',async e=>{e.preventDefault();uCheck();if($('#ubtn').disabled)return;const email=$('#uemail').value.trim(),password=$('#upw').value;
+  $('#ubtn').disabled=true;$('#umsg').textContent='가입하는 중…';
+  try{const {data,error}=await sb.auth.signUp({email,password});if(error)throw error;
+    if(data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){$('#umsg').textContent='이미 가입된 이메일이야. 로그인해줘.';return}
+    if(!data.session){$('#umsg').textContent='';showOtp(email)}}
+  catch(err){$('#umsg').textContent=errKo(err.message||'')}
+  finally{uCheck()}});
+// 인증코드
+$('#oback').onclick=()=>authView('aform');
 $('#oform').addEventListener('submit',async e=>{e.preventDefault();const token=$('#ocode').value.trim();if(token.length<6){$('#omsg').textContent='6자리 숫자를 넣어줘.';return}
   $('#obtn').disabled=true;$('#omsg').textContent='확인하는 중…';
-  try{let r=await sb.auth.verifyOtp({email:otpEmail,token,type:'signup'});if(r.error)r=await sb.auth.verifyOtp({email:otpEmail,token,type:'email'});if(r.error)throw r.error;$('#omsg').textContent='인증 완료!';$('#oform').hidden=true;$('#aform').hidden=false}
+  try{let r=await sb.auth.verifyOtp({email:otpEmail,token,type:'signup'});if(r.error)r=await sb.auth.verifyOtp({email:otpEmail,token,type:'email'});if(r.error)throw r.error;$('#omsg').textContent='인증 완료!'}
   catch(err){$('#omsg').textContent=/expired|invalid/i.test(err.message||'')?'코드가 틀렸거나 만료됐어. 다시 확인하거나 새 코드를 받아줘.':'인증 실패: '+(err.message||'')}
   finally{$('#obtn').disabled=false}});
-$('#oresend').onclick=async()=>{if(cool>0)return;$('#omsg').textContent='새 코드를 보내는 중…';const {error}=await sb.auth.resend({type:'signup',email:otpEmail});$('#omsg').textContent=error?(/seconds|rate/i.test(error.message)?'잠시 뒤에 다시 눌러줘.':'보내기 실패: '+error.message):'새 코드를 보냈어.';startCool()};
-$('#atoggle').onclick=()=>{signup=!signup;$('#abtn').textContent=signup?'회원가입':'로그인';$('#atoggle').textContent=signup?'이미 계정이 있어? 로그인':'계정이 없어? 회원가입';$('#apw').autocomplete=signup?'new-password':'current-password';$('#amsg').textContent=''};
-$('#aform').addEventListener('submit',async e=>{e.preventDefault();const email=$('#aemail').value.trim(),password=$('#apw').value;$('#abtn').disabled=true;$('#amsg').textContent=signup?'가입하는 중…':'로그인하는 중…';
-  try{if(signup){const {data,error}=await sb.auth.signUp({email,password});if(error)throw error;if(!data.session){showOtp(email);return}}
-    else{const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}}
-  catch(err){const m=err.message||'';$('#amsg').textContent=/Invalid login/i.test(m)?'이메일이나 비밀번호가 틀렸어.':/not confirmed/i.test(m)?'아직 이메일 인증 전이야. 메일로 받은 6자리 코드를 넣어줘.':/registered/i.test(m)?'이미 가입된 이메일이야. 로그인해줘.':/seconds|rate limit/i.test(m)?'메일을 너무 자주 요청했어. 1분쯤 뒤에 다시 눌러줘.':'실패했어: '+m;if(/not confirmed/i.test(m))showOtp(email,true)}
-  finally{$('#abtn').disabled=false}});
+$('#oresend').onclick=async()=>{if(cool>0)return;$('#omsg').textContent='새 코드를 보내는 중…';const {error}=await sb.auth.resend({type:'signup',email:otpEmail});$('#omsg').textContent=error?errKo(error.message):'새 코드를 보냈어.';startCool($('#oresend'),'코드 다시 받기')};
+// 비밀번호 재설정
+$('#aforgot').onclick=()=>{authView('rform');$('#remail').value=$('#aemail').value;$('#rstep2').hidden=true;$('#rmsg').textContent=''};
+$('#rback').onclick=()=>authView('aform');
+$('#rsend').onclick=async()=>{const email=$('#remail').value.trim();if(!/.+@.+\..+/.test(email)){$('#rmsg').textContent='이메일을 확인해줘.';return}
+  if(cool>0)return;$('#rmsg').textContent='코드를 보내는 중…';const {error}=await sb.auth.resetPasswordForEmail(email);
+  if(error){$('#rmsg').textContent=errKo(error.message);return}$('#rmsg').textContent=email+'로 6자리 코드를 보냈어. (가입된 이메일일 때만 와)';$('#rstep2').hidden=false;startCool($('#rsend'),'코드 다시 보내기');setTimeout(()=>$('#rcode').focus(),50)};
+$('#rform').addEventListener('submit',async e=>{e.preventDefault();const email=$('#remail').value.trim(),token=$('#rcode').value.trim(),pw=$('#rpw').value,pw2=$('#rpw2').value;
+  if(token.length<6)return $('#rmsg').textContent='6자리 코드를 넣어줘.';if(!pwOK(pw))return $('#rmsg').textContent='새 비밀번호는 8자 이상, 영문과 숫자를 포함해야 해.';if(pw!==pw2)return $('#rmsg').textContent='새 비밀번호가 서로 달라.';
+  $('#rbtn').disabled=true;$('#rmsg').textContent='바꾸는 중…';
+  try{const r=await sb.auth.verifyOtp({email,token,type:'recovery'});if(r.error)throw r.error;const u=await sb.auth.updateUser({password:pw});if(u.error)throw u.error;$('#rmsg').textContent='비밀번호를 바꿨어!'}
+  catch(err){$('#rmsg').textContent=/expired|invalid/i.test(err.message||'')?'코드가 틀렸거나 만료됐어.':/different|same/i.test(err.message||'')?'이전과 다른 비밀번호를 써줘.':'실패: '+(err.message||'')}
+  finally{$('#rbtn').disabled=false}});
 $('#retest').onclick=()=>showPlace();
-$('#pwtog').onclick=()=>{const i=$('#apw'),show=i.type==='password';i.type=show?'text':'password';$('#pwtog').textContent=show?'숨기기':'보기';$('#pwtog').setAttribute('aria-label',show?'비밀번호 숨기기':'비밀번호 보기')};
 $('#logout').onclick=async()=>{await sb.auth.signOut()};
 let delStep=0;
 $('#delacct').onclick=async()=>{

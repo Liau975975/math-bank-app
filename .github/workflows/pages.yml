@@ -1,4 +1,5 @@
 # www/ 폴더를 GitHub Pages로 배포 → 아이폰·안드로이드·맥·윈도우 어디서나 브라우저로 열고 "홈 화면에 추가"
+# Pages 소스: GitHub Actions (2026-12-07 설정)
 name: deploy-web
 on:
   push:

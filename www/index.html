@@ -107,6 +107,13 @@ select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px sol
 .rung b{display:block;padding:7px 12px;border:1px solid var(--line);border-radius:5px;font-weight:500;background:var(--card)}
 .rung.on b{border-color:var(--red);color:var(--red);font-weight:700;box-shadow:inset 0 0 0 1px var(--red)}
 .rung.ok b{background:var(--soft);color:var(--ink)}
+.cur{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px;counter-reset:c}
+.cur li{border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:var(--card)}
+.cur li b{display:block}
+.cur li span{font-size:14px;color:var(--mute)}
+.cur li.now{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.cur li.now b::after{content:"  · 지금 단계";color:var(--red);font-size:13px}
+.ai ul{margin:6px 0 0;padding-left:1.2em}
 .ntabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .ntabs button{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 14px "IBM Plex Sans KR";cursor:pointer}
 .ntabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
@@ -139,7 +146,7 @@ select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px sol
   </form>
 </div>
 <div class="wrap" id="placev" hidden>
-  <div class="date">실력 진단<small>지금 수학 실력이 어디쯤인지 먼저 볼게</small></div>
+  <div class="date" id="ptitle">시작하기<small id="psub">몇 가지만 물어볼게</small></div>
   <section class="card" style="margin-top:18px" id="pbody" aria-live="polite"></section>
 </div>
 <div class="wrap" id="mainv" hidden>
@@ -193,6 +200,7 @@ select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px sol
 <script>
 {
 const AREAS=[
+ {id:'elem',name:'초등 수학',desc:'초등 5~6학년 교육과정(분수·소수의 사칙연산, 약수와 배수, 비와 비율·비례식, 평면도형의 넓이, 직육면체의 부피·겉넓이, 규칙과 대응, 평균과 가능성)'},
  {id:'mid',name:'중등 수학',desc:'중학교 1~3학년 교육과정(방정식, 일차·이차함수, 도형의 성질, 피타고라스, 확률, 통계)'},
  {id:'h1',name:'고1 공통수학',desc:'고1 공통수학1·2(다항식, 복소수, 이차방정식·부등식, 경우의 수, 행렬, 도형의 방정식, 집합과 명제, 함수)'},
  {id:'m1',name:'수학Ⅰ',desc:'수능 수학Ⅰ(지수·로그, 삼각함수, 수열)'},
@@ -445,75 +453,113 @@ function renderSettings(){
 $('#sform').addEventListener('submit',async e=>{e.preventDefault();const ar=[...document.querySelectorAll('input[name=area]:checked')].map(i=>i.value);if(!ar.length){$('#smsg').textContent='영역을 하나 이상 골라줘.';return}
   settings={areas:ar,level:(document.querySelector('input[name=level]:checked')||{}).value||'2'};await sSet('settings',settings);$('#smsg').textContent='저장했어. 내일 문제부터 적용돼.'});
 
-/* ---- 실력 진단 ---- */
+/* ---- 시작하기: 프로필 → 커리큘럼 → 실력 테스트 → Claude 판단 ---- */
 const RUNGS=[
+ {label:'초등 고학년',area:'elem',level:'2'},
  {label:'중등 기초',area:'mid',level:'1'},{label:'중등 심화',area:'mid',level:'2'},
  {label:'고1 공통수학 기본',area:'h1',level:'1'},{label:'고1 공통수학 심화',area:'h1',level:'2'},
  {label:'수학Ⅰ·Ⅱ 4점',area:'m2',level:'2'},{label:'수능 미적분 4점',area:'calc',level:'2'},{label:'수능 킬러',area:'calc',level:'3'},
  {label:'대학 미적분학',area:'ucalc',level:'2'},{label:'다변수미적분·선형대수',area:'umulti',level:'2'},{label:'대학수학 고난도',area:'ulin',level:'3'}];
-const TRACKS=[{id:'mid',name:'중학생',sub:'중등 과정',start:2},{id:'h1',name:'고1',sub:'공통수학',start:3},{id:'h23',name:'고2·고3',sub:'수능 준비',start:5},{id:'univ',name:'대학생·일반',sub:'대학수학',start:7}];
-const RECO=[ // 결과 단계(0~10) → 추천 설정
- {areas:['mid','puz'],level:'1'},{areas:['mid','puz'],level:'1'},{areas:['mid','h1','puz'],level:'2'},
+const STAGES=[
+ {id:'elem',name:'초등학생',start:0,cur:['elem','mid'],now:'elem'},
+ {id:'mid',name:'중학생',start:2,cur:['elem','mid','h1'],now:'mid'},
+ {id:'high',name:'고등학생',start:4,cur:['mid','h1','m1','m2','calc','prob','geo'],now:'h1'},
+ {id:'nsu',name:'N수생',start:6,cur:['h1','m1','m2','calc','prob','geo'],now:'m2'},
+ {id:'univ',name:'대학생',start:7,cur:['m2','calc','ucalc','umulti','ulin','ueng'],now:'ucalc'}];
+function stageForAge(a){if(a<=12)return 'elem';if(a<=15)return 'mid';if(a<=18)return 'high';if(a<=23)return 'univ';return 'adult'}
+const ADULT={id:'adult',name:'성인',start:4,cur:['mid','h1','m1','m2','calc','prob','ucalc','umulti','ulin','ueng','puz'],now:'h1'};
+const RECO=[ // 로컬 예비 판정(서버 판단 실패 시)
+ {areas:['elem','puz'],level:'1'},{areas:['elem','mid'],level:'2'},{areas:['mid','puz'],level:'1'},{areas:['mid','h1'],level:'2'},
  {areas:['h1','mid'],level:'1'},{areas:['h1','m1'],level:'2'},{areas:['h1','m1','m2'],level:'2'},
  {areas:['m1','m2','calc','prob','geo'],level:'2'},{areas:['m1','m2','calc','prob','geo'],level:'3'},
  {areas:['calc','ucalc'],level:'2'},{areas:['ucalc','umulti','ulin','ueng'],level:'2'},{areas:['ucalc','umulti','ulin','ueng'],level:'3'}];
-let pt=null;
-function showPlace(){$('#mainv').hidden=true;$('#authv').hidden=true;$('#placev').hidden=false;window.scrollTo(0,0);placeIntro()}
-function placeIntro(){
-  const b=$('#pbody');b.innerHTML='';
-  b.append(el('p',null,'학년이나 지금 공부하는 단계를 골라줘. 거기서부터 문제 4~6개를 풀면서, 맞히면 한 단계 위, 틀리면 한 단계 아래 문제가 나와. 끝나면 실력 단계랑 추천 출제 범위를 알려줄게.'));
-  const g=el('div','tracks');TRACKS.forEach(t=>{const x=el('button');x.type='button';x.append(document.createTextNode(t.name),el('small',null,t.sub));x.onclick=()=>placeStart(t);g.append(x)});b.append(g);
-  const r=el('div','row');const sk=el('button','link','건너뛰고 바로 시작');sk.onclick=async()=>{await sSet('placement',{skipped:true,date:TODAY});enterMain()};r.append(sk);b.append(r);
+let pt=null,prof=null;
+const aname=id=>(AREAS.find(a=>a.id===id)||{}).name||id;
+function phead(t,sub){$('#ptitle').firstChild.textContent=t;$('#psub').textContent=sub}
+function showPlace(){$('#mainv').hidden=true;$('#authv').hidden=true;$('#placev').hidden=false;window.scrollTo(0,0);pAsk()}
+function pSkip(){const b=el('button','link','건너뛰고 바로 시작');b.onclick=async()=>{await sSet('placement',{skipped:true,date:TODAY});enterMain()};return b}
+function choice(list,fn){const g=el('div','tracks');list.forEach(t=>{const x=el('button');x.type='button';x.append(document.createTextNode(t.name));if(t.sub)x.append(el('small',null,t.sub));x.onclick=()=>fn(t);g.append(x)});return g}
+function pAsk(){
+  phead('시작하기','몇 가지만 물어볼게');const b=$('#pbody');b.innerHTML='';
+  b.append(el('p',null,'학생이야, 성인이야?'));
+  b.append(choice([{id:'student',name:'학생',sub:'초·중·고·N수·대학생'},{id:'adult',name:'성인',sub:'학교를 졸업했어'}],t=>t.id==='student'?pStudent():pAdult()));
+  const r=el('div','row');r.append(pSkip());b.append(r);
 }
-async function placeStart(t){
-  const b=$('#pbody');b.innerHTML='<div class="loading"><div class="bar"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:60%"></div><p class="msg">단계별 진단 문제를 만들고 검산하는 중… (30초~1분쯤)</p></div>';
+function pStudent(){
+  const b=$('#pbody');b.innerHTML='';b.append(el('p',null,'지금 어디에 다니고 있어?'));
+  b.append(choice(STAGES.map(x=>({...x,sub:''})),st=>{prof={type:'student',stage:st.name};pCurriculum(st)}));
+  const r=el('div','row'),bk=el('button','link','← 뒤로');bk.onclick=pAsk;r.append(bk);b.append(r);
+}
+function pAdult(){
+  const b=$('#pbody');b.innerHTML='';b.append(el('p',null,'나이가 어떻게 돼?'));
+  const f=el('form','short');const inp=el('input');inp.type='number';inp.min='8';inp.max='100';inp.inputMode='numeric';inp.placeholder='나이 (숫자)';inp.required=true;inp.style.flex='1 1 160px';inp.style.fontSize='17px';inp.style.minHeight='48px';inp.style.padding='8px 14px';inp.style.border='1px solid var(--line)';inp.style.borderRadius='6px';inp.style.background='var(--card)';inp.style.color='var(--ink)';
+  const go=el('button','b','다음');go.type='submit';f.append(inp,go);b.append(f);
+  f.addEventListener('submit',e=>{e.preventDefault();const a=parseInt(inp.value,10);if(!(a>=8&&a<=100))return;prof={type:'adult',age:a};
+    const sid=stageForAge(a);const st=sid==='adult'?ADULT:{...STAGES.find(x=>x.id===sid)};pCurriculum(st)});
+  const r=el('div','row'),bk=el('button','link','← 뒤로');bk.onclick=pAsk;r.append(bk);b.append(r);inp.focus();
+}
+function pCurriculum(st){
+  const who=prof.type==='adult'?prof.age+'세':st.name;
+  phead('수학 커리큘럼',who+'에게 맞는 공부 순서');const b=$('#pbody');b.innerHTML='';
+  b.append(el('p',null,who+' 기준으로 이런 순서로 배워. 실력 테스트를 보면 지금 어디쯤인지 정확히 알려줄게.'));
+  const ol=el('ol','cur');st.cur.forEach(id=>{const a=AREAS.find(x=>x.id===id);if(!a)return;const li=el('li',id===st.now?'now':null);li.append(el('b',null,a.name),el('span',null,a.desc));ol.append(li)});b.append(ol);
+  b.append(el('p','msg','테스트는 4~6문제야. 맞히면 한 단계 위, 틀리면 한 단계 아래 문제가 나오고, 끝나면 Claude가 결과를 보고 실력을 판단해줘.'));
+  const r=el('div','row'),go=el('button','b','실력 테스트 시작');go.onclick=()=>placeStart(st);const bk=el('button','b g','← 다시 고르기');bk.onclick=pAsk;r.append(go,bk,pSkip());b.append(r);
+}
+async function placeStart(st){
+  phead('실력 테스트','모르는 건 풀이 보기를 눌러도 돼');
+  const b=$('#pbody');b.innerHTML='<div class="loading"><div class="bar"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:60%"></div><p class="msg">단계별 테스트 문제를 만들고 검산하는 중… (30초~1분쯤)</p></div>';
   try{const {data,error}=await sb.functions.invoke('generate-problem',{body:{mode:'placement'}});
     if(error||!data||!Array.isArray(data.problems))throw error||new Error('bad');
-    pt={track:t.id,probs:data.problems,cur:t.start,step:0,max:6,log:[]};
+    pt={stage:st,probs:data.problems,cur:st.start,step:0,max:6,log:[]};
     if(!pt.probs[pt.cur])pt.cur=nextFree(pt.cur,1)??nextFree(pt.cur,-1);
     placeQ();
-  }catch(e){console.warn(e);b.innerHTML='';const st=e&&e.context&&e.context.status;b.append(el('p','msg',st===429?'오늘은 진단을 너무 많이 했어. 내일 다시 하거나 건너뛰자.':'진단 문제를 만들지 못했어.'));const r=el('div','row'),a=el('button','b','다시 시도');a.onclick=()=>placeStart(t);const sk=el('button','b g','건너뛰기');sk.onclick=async()=>{await sSet('placement',{skipped:true,date:TODAY});enterMain()};r.append(a,sk);b.append(r)}
+  }catch(e){console.warn(e);b.innerHTML='';const s2=e&&e.context&&e.context.status;b.append(el('p','msg',s2===429?'오늘은 테스트를 너무 많이 했어. 내일 다시 하거나 건너뛰자.':'테스트 문제를 만들지 못했어.'));const r=el('div','row'),a=el('button','b','다시 시도');a.onclick=()=>placeStart(st);r.append(a,pSkip());b.append(r)}
 }
 function used(i){return pt.log.some(x=>x.rung===i)}
 function nextFree(i,dir){for(let j=i;j>=0&&j<RUNGS.length;j+=dir){if(pt.probs[j]&&!used(j))return j}return null}
 function placeQ(){
   const b=$('#pbody');b.innerHTML='';const p=pt.probs[pt.cur];
   const pr=el('div','prog'),i=el('i');i.style.width=(pt.step/pt.max*100)+'%';pr.append(i);
-  const tags=el('div','tags');tags.append(el('span','tag','진단 '+(pt.step+1)+' / 최대 '+pt.max),el('span',null,RUNGS[pt.cur].label));
-  b.append(pr,tags,solver(p,(ok)=>{
-    pt.log.push({rung:pt.cur,ok});pt.step++;
-    const nx=el('div','row'),btn=el('button','b');b.append(nx);nx.append(btn);
-    const done=placeDone();
-    btn.textContent=done?'결과 보기':'다음 문제';
-    btn.onclick=()=>{if(done)return placeResult();pt.cur=done?pt.cur:placeNext(ok);placeQ()};
+  const tags=el('div','tags');tags.append(el('span','tag','테스트 '+(pt.step+1)+' / 최대 '+pt.max),el('span',null,RUNGS[pt.cur].label));
+  b.append(pr,tags,solver(p,(ok,given)=>{
+    pt.log.push({rung:pt.cur,label:RUNGS[pt.cur].label,topic:p.topic,ok,gaveUp:given==null});pt.step++;
+    const done=placeDone();const nx=el('div','row'),btn=el('button','b',done?'결과 보기':'다음 문제');
+    btn.onclick=()=>{if(done)return placeResult();pt.cur=placeNext(ok);placeQ()};nx.append(btn);b.append(nx);
   }));
 }
 function placeNext(ok){const dir=ok?1:-1;let n=nextFree(pt.cur+dir,dir);if(n==null)n=nextFree(pt.cur-dir,-dir);return n}
 function placeDone(){
   if(pt.step>=pt.max)return true;
-  const last=pt.log[pt.log.length-1];
-  if(placeNext(last.ok)==null)return true;
-  // 맞은 단계 바로 위를 틀렸으면 경계를 찾은 것
+  const last=pt.log[pt.log.length-1];if(placeNext(last.ok)==null)return true;
   if(pt.step>=3){const okMax=Math.max(-1,...pt.log.filter(x=>x.ok).map(x=>x.rung));if(pt.log.some(x=>!x.ok&&x.rung===okMax+1))return true}
   return false}
 function placeLevel(){
   const wrongs=pt.log.filter(x=>!x.ok).map(x=>x.rung),oks=pt.log.filter(x=>x.ok).map(x=>x.rung);
-  const minWrongAbove=w=>Math.min(...wrongs.filter(x=>x>w),99);
   let best=-1;oks.forEach(o=>{if(o>best&&!wrongs.some(w=>w<o))best=o});
   if(best<0&&oks.length)best=Math.max(...oks.filter(o=>o<Math.max(...wrongs)),-1);
-  return best+1; // 0=중등 기초 아래, k=k번째 단계까지 통과
-}
+  return best+1}
 async function placeResult(){
-  const lv=placeLevel(),reco=RECO[lv];
-  const b=$('#pbody');b.innerHTML='';
-  const label=lv===0?'중등 기초부터 차근차근':RUNGS[lv-1].label+' 통과';
-  b.append(el('p','sub','진단 결과'),el('div','date',label));
+  phead('실력 판단','Claude가 결과를 보고 판단했어');
+  const b=$('#pbody');b.innerHTML='<div class="loading"><div class="bar"></div><div class="bar" style="width:70%"></div><p class="msg">Claude가 테스트 결과를 분석하는 중…</p></div>';
+  let A=null;
+  try{const {data,error}=await sb.functions.invoke('generate-problem',{body:{mode:'assess',profile:prof,ladder:RUNGS.map(r=>r.label),log:pt.log}});if(!error&&data&&data.assessment)A=data.assessment}catch(e){console.warn(e)}
+  const lv=A?A.level:placeLevel();
+  let reco=A&&A.recommend&&A.recommend.areas.length?A.recommend:RECO[lv];
+  b.innerHTML='';
+  const label=A&&A.title?A.title:(lv===0?'초등 고학년부터 차근차근':RUNGS[lv-1].label+' 통과');
+  b.append(el('div','date',label));
+  if(A){const ai=el('div','box ai');ai.append(el('h4',null,'Claude의 판단'),el('p',null,A.summary));
+    if(A.strengths.length){ai.append(el('h4',null,'잘하는 점'));const u=el('ul');A.strengths.forEach(x=>u.append(el('li',null,x)));ai.append(u)}
+    if(A.weaknesses.length){ai.append(el('h4',null,'보완할 점'));const u=el('ul');A.weaknesses.forEach(x=>u.append(el('li',null,x)));ai.append(u)}
+    if(A.plan){ai.append(el('h4',null,'앞으로 공부 방향'),el('p',null,A.plan))}
+    ai.style.whiteSpace='normal';ai.style.fontFamily='inherit';b.append(ai);tex(ai)}
+  else b.append(el('p','msg','Claude 분석을 불러오지 못해서 정답 결과로만 판정했어.'));
   const ld=el('div','ladder');RUNGS.slice().reverse().forEach((r,k)=>{const i=RUNGS.length-1-k;const row=el('div','rung'+(i===lv-1?' on':i<lv-1?' ok':''));row.append(el('span',null,String(i+1)),el('b',null,r.label+(i===lv-1?'  ← 지금 여기':'')));ld.append(row)});b.append(ld);
-  const names=reco.areas.map(id=>(AREAS.find(a=>a.id===id)||{}).name).filter(Boolean).join(', ');
-  b.append(el('p',null,'추천 출제 범위: '+names+' · 난이도 '+LEVELS.find(l=>l.id===reco.level).name));
+  b.append(el('p',null,'추천 출제 범위: '+reco.areas.map(aname).join(', ')+' · 난이도 '+LEVELS.find(l=>l.id===reco.level).name));
   b.append(el('p','msg','맞힌 문제 '+pt.log.filter(x=>x.ok).length+' / '+pt.log.length+' · 범위와 난이도는 설정에서 언제든 바꿀 수 있어.'));
   const r=el('div','row'),a=el('button','b','이대로 시작'),c=el('button','b g','범위는 직접 고를게');
-  const save=async apply=>{a.disabled=c.disabled=true;await sSet('placement',{date:TODAY,track:pt.track,level:lv,label,log:pt.log});if(apply){settings={areas:reco.areas,level:reco.level};await sSet('settings',settings);renderSettings()}enterMain(!apply)};
+  const save=async apply=>{a.disabled=c.disabled=true;await sSet('profile',prof);await sSet('placement',{date:TODAY,profile:prof,level:lv,title:label,assessment:A,log:pt.log});if(apply){settings={areas:reco.areas,level:reco.level};await sSet('settings',settings)}enterMain(!apply)};
   a.onclick=()=>save(true);c.onclick=()=>save(false);r.append(a,c);b.append(r);
 }
 function enterMain(openSettings){$('#placev').hidden=true;$('#mainv').hidden=false;renderSettings();renderMore();renderStats();renderCard();if(openSettings){$('#settings').open=true;$('#settings').scrollIntoView({behavior:'smooth'})}}

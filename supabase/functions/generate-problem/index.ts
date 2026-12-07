@@ -3,6 +3,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const AREAS = [
+ {id:'elem',name:'초등 수학',desc:'초등 5~6학년 교육과정(분수·소수의 사칙연산, 약수와 배수, 비와 비율·비례식, 평면도형의 넓이, 직육면체의 부피·겉넓이, 규칙과 대응, 평균과 가능성)'},
  {id:'mid',name:'중등 수학',desc:'중학교 1~3학년 교육과정(방정식, 일차·이차함수, 도형의 성질, 피타고라스, 확률, 통계)'},
  {id:'h1',name:'고1 공통수학',desc:'고1 공통수학1·2(다항식, 복소수, 이차방정식·부등식, 경우의 수, 행렬, 도형의 방정식, 집합과 명제, 함수)'},
  {id:'m1',name:'수학Ⅰ',desc:'수능 수학Ⅰ(지수·로그, 삼각함수, 수열)'},
@@ -77,7 +78,7 @@ async function callClaude(prompt: string) {
 }
 
 // 실력 진단용 사다리: 쉬운 단계 → 어려운 단계
-const RUNGS: [string, string][] = [["mid","1"],["mid","2"],["h1","1"],["h1","2"],["m2","2"],["calc","2"],["calc","3"],["ucalc","2"],["umulti","2"],["ulin","3"]];
+const RUNGS: [string, string][] = [["elem","2"],["mid","1"],["mid","2"],["h1","1"],["h1","2"],["m2","2"],["calc","2"],["calc","3"],["ucalc","2"],["umulti","2"],["ulin","3"]];
 async function makeOne(prompt: string, topic: string, level: string) {
   let p = await callClaude(prompt);
   if (p && badMath(p)) p = await callClaude(prompt + "\n\n주의: 직전 출력에서 $ 밖에 수식 표기가 있었어. 모든 수식·숫자·변수를 빠짐없이 $...$ LaTeX로 감싸서 다시 출력해.");
@@ -101,10 +102,46 @@ Deno.serve(async (req) => {
     if (!user) return json({error: "unauthorized"}, 401);
 
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    const { count } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).neq("mode", "placement").gte("created_at", since);
+    const { count } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).not("mode", "in", "(placement,assess)").gte("created_at", since);
     if ((count ?? 0) >= DAILY_LIMIT) return json({error: "rate_limited"}, 429);
 
     const body = await req.json();
+    if (body.mode === "assess") {
+      const { count: ac } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).eq("mode", "assess").gte("created_at", since);
+      if ((ac ?? 0) >= 6) return json({error: "rate_limited"}, 429);
+      await admin.from("gen_log").insert({user_id: user.id, mode: "assess"});
+      const pf = body.profile || {};
+      const who = pf.type === "adult" ? `성인, ${Number(pf.age) || "나이 미상"}세` : `학생, ${String(pf.stage || "").slice(0, 10)}`;
+      const ladder = (Array.isArray(body.ladder) ? body.ladder : []).slice(0, 12).map((x: any, i: number) => `${i + 1}. ${String(x).slice(0, 30)}`).join("\n");
+      const log = (Array.isArray(body.log) ? body.log : []).slice(0, 10).map((x: any, i: number) =>
+        `${i + 1}) 단계 ${Number(x.rung) + 1}(${String(x.label || "").slice(0, 30)}) · 단원 ${String(x.topic || "").slice(0, 40)} · ${x.ok ? "정답" : x.gaveUp ? "모름(풀이 봄)" : "오답"}`).join("\n");
+      const ids = AREAS.map((a: any) => `${a.id}=${a.name}`).join(", ");
+      const prompt = `너는 한국의 경험 많은 수학 선생님이야. 아래 학습자의 적응형 실력 테스트 결과를 보고 실력을 직접 판단해서 알려줘.
+학습자: ${who}
+실력 사다리(쉬움→어려움):
+${ladder}
+문항별 결과(맞히면 위 단계, 틀리면 아래 단계가 출제됨):
+${log}
+판단 규칙:
+- level은 0~${RUNGS.length} 정수: "통과했다고 볼 수 있는 가장 높은 단계 번호"(하나도 통과 못 했으면 0).
+- 나이·학년에 비해 앞서 있는지, 맞는지, 보충이 필요한지 솔직하지만 다정하게 평가해. 반말로.
+- 추천 출제 영역은 이 id들 중에서만 2~5개 고르기: ${ids}
+- 추천 난이도: "1"(쉬움·3점), "2"(보통·4점), "3"(어려움·킬러) 중 하나.
+JSON만 출력:
+{"level":정수,"title":"한 줄 실력 진단(예: 고1 심화까지 탄탄, 수능 4점은 아직)","summary":"2~3문장 총평","strengths":["강점 1~3개"],"weaknesses":["보완점 1~3개"],"recommend":{"areas":["id"],"level":"2"},"plan":"앞으로 2~4주 공부 방향 2~3문장"}`;
+      const a = await callClaude(prompt);
+      const valid = new Set(AREAS.map((x: any) => x.id));
+      const out = {
+        level: Math.max(0, Math.min(RUNGS.length, Math.round(Number(a.level) || 0))),
+        title: String(a.title || "").slice(0, 80), summary: String(a.summary || "").slice(0, 600),
+        strengths: (Array.isArray(a.strengths) ? a.strengths : []).slice(0, 3).map((x: any) => String(x).slice(0, 120)),
+        weaknesses: (Array.isArray(a.weaknesses) ? a.weaknesses : []).slice(0, 3).map((x: any) => String(x).slice(0, 120)),
+        recommend: {areas: ((a.recommend && Array.isArray(a.recommend.areas)) ? a.recommend.areas : []).map(String).filter((x: string) => valid.has(x)).slice(0, 5),
+          level: ["1", "2", "3"].includes(String(a.recommend && a.recommend.level)) ? String(a.recommend.level) : "2"},
+        plan: String(a.plan || "").slice(0, 600),
+      };
+      return json({assessment: out});
+    }
     if (body.mode === "placement") {
       const { count: pc } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).eq("mode", "placement").gte("created_at", since);
       if ((pc ?? 0) >= 3) return json({error: "rate_limited"}, 429);

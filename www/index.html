@@ -161,6 +161,7 @@ select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px sol
     <div class="stats">
       <div class="stat sk"><b id="streak">0</b><span>Day Streak!</span></div>
       <div class="stat"><b id="rate">–</b><span>정답률</span></div>
+      <div class="stat"><b id="plantag" style="font-size:16px;padding-top:8px">무료</b><span>이용권</span></div>
     </div>
   </header>
 
@@ -246,16 +247,29 @@ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 /* ---- generation (서버 Edge Function) ---- */
 async function invokeGen(body){
   const {data,error}=await sb.functions.invoke('generate-problem',{body});
-  if(error){let code='failed';try{const st=error.context&&error.context.status;if(st===429)code='rate_limited';if(st===401)code='not_granted'}catch(e){}throw {code}}
+  if(error){let code='failed';try{const st=error.context&&error.context.status;if(st===429)code='rate_limited';if(st===401)code='not_granted';if(st===402)code='upgrade'}catch(e){}throw {code}}
   if(!data||!data.problem)throw {code:'failed'};return data.problem}
-async function generate(area){
+async function generate(area,kind){
   const recent=Object.values(days).sort((a,b)=>a.date<b.date?1:-1).slice(0,12).map(d=>d.problem&&d.problem.topic).filter(Boolean);
-  return invokeGen({mode:'daily',area:area.id,level:settings.level,recent});
+  return invokeGen({mode:'daily',kind:kind||'today',area:area.id,level:settings.level,recent});
 }
 async function similar(rec){
   const o=rec.problem,prev=(rec.note&&rec.note.similar||[]).map(x=>x.problem.question.slice(0,80));
   return invokeGen({mode:'similar',area:rec.area,level:settings.level,original:{topic:o.topic,question:o.question,type:o.type,choices:o.choices,answer:o.answer,solution:o.solution},prev});
 }
+
+/* ---- 무료 / 구독 ---- */
+let PLAN='free';
+const CLAUDE_URL=(window.APP_CONFIG||{}).CLAUDE_VERSION_URL||'';
+async function loadPlan(){try{const {data}=await sb.functions.invoke('generate-problem',{body:{mode:'plan'}});if(data&&data.plan)PLAN=data.plan}catch(e){}renderPlan()}
+function renderPlan(){const t=$('#plantag');if(t)t.textContent=PLAN==='pro'?'구독 중':'무료'}
+function upgradeCard(why){
+  const c=el('div','box hint');c.style.whiteSpace='normal';c.style.fontFamily='inherit';
+  c.append(el('h4',null,why||'무료는 하루 1문제까지야'));
+  c.append(el('p',null,'추가 문제랑 오답노트 유사 문제는 구독하면 무제한으로 풀 수 있어.'));
+  if(CLAUDE_URL){const p=el('p');p.append(document.createTextNode('Claude를 쓰고 있다면 '));const a=el('a',null,'claude.ai 버전');a.href=CLAUDE_URL;a.target='_blank';a.rel='noopener';a.style.color='var(--blue)';p.append(a,document.createTextNode('에서 네 Claude로 문제를 마음껏 만들 수 있어 (Claude 사용량 안에서 무료).'));c.append(p)}
+  c.append(el('p','msg','구독 결제는 곧 열릴 예정이야.'));
+  return c}
 
 /* ---- grading ---- */
 function num(s){s=String(s).replace(/\s|\$/g,'').replace(/^\\frac\{(-?\d+)\}\{(\d+)\}$/,'$1/$2').replace(/^(-?)\\frac\{(\d+)\}\{(\d+)\}$/,'$1$2/$3');const m=s.match(/^(-?\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/);if(!m)return null;return m[2]?Number(m[1])/Number(m[2]):Number(m[1])}
@@ -308,7 +322,7 @@ async function makeToday(){
     cur={date:TODAY,area:area.id,areaName:area.name,problem:p,status:'open',given:null,createdAt:Date.now()};
     days['d-'+TODAY]=cur;await sSet('d-'+TODAY,cur);
   }catch(e){
-    console.warn(e);const b=$('#body');b.innerHTML='';b.append(el('p','msg',e&&e.code==='rate_limited'?'오늘 출제 한도를 다 썼어. 내일 다시 풀자!':e&&e.code==='not_granted'?'Claude 사용 허용이 필요해.':'출제에 실패했어. 다시 시도해줘.'));const r=el('div','row'),btn=el('button','b','다시 시도');btn.onclick=makeToday;r.append(btn);b.append(r);busy=false;return}
+    console.warn(e);const b=$('#body');b.innerHTML='';if(e&&e.code==='upgrade'){b.append(upgradeCard('오늘 무료 문제를 이미 받았어'));busy=false;return}b.append(el('p','msg',e&&e.code==='rate_limited'?'오늘 출제 한도를 다 썼어. 내일 다시 풀자!':e&&e.code==='not_granted'?'Claude 사용 허용이 필요해.':'출제에 실패했어. 다시 시도해줘.'));const r=el('div','row'),btn=el('button','b','다시 시도');btn.onclick=makeToday;r.append(btn);b.append(r);busy=false;return}
   busy=false;renderCard();renderStats();
 }
 
@@ -337,7 +351,7 @@ function renderMore(){
   const sel=el('select');sel.setAttribute('aria-label','추가 문제 영역');const opt=(t,v)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o};sel.append(opt('범위 안에서 랜덤','rand'));AREAS.filter(a=>settings.areas.includes(a.id)).forEach(a=>sel.append(opt(a.name,a.id)));
   try{const lv=LS.get('moreArea');if(lv&&[...sel.options].some(o=>o.value===lv))sel.value=lv}catch(e){}
   sel.onchange=()=>LS.set('moreArea',sel.value);
-  const b=el('button','b','한 문제 더 풀기');b.disabled=exBusy||!sample||(ex&&ex.status==='open');
+  const b=el('button','b',PLAN==='pro'?'한 문제 더 풀기':'한 문제 더 풀기 (구독)');b.disabled=exBusy||!sample||(ex&&ex.status==='open');
   b.onclick=()=>makeExtra(sel.value);
   bar.append(sel,b);m.append(bar);
   if(ex){const c=el('section','card');c.style.marginTop='10px';
@@ -355,10 +369,10 @@ async function makeExtra(sel){
   const m=$('#more');renderMoreBar();
   const ld=el('div','card');ld.style.marginTop='10px';ld.innerHTML='<div class="loading"><div class="bar"></div><div class="bar" style="width:75%"></div><p class="msg"></p></div>';ld.querySelector('.msg').textContent=area.name+' 추가 문제를 출제하고 검산하는 중… (30초쯤)';
   const old=m.querySelector('.card');if(old)old.remove();m.append(ld);
-  try{const p=await generate(area);const n=Object.values(days).filter(y=>y&&y.extra&&y.date===TODAY).length+1;
+  try{const p=await generate(area,'extra');const n=Object.values(days).filter(y=>y&&y.extra&&y.date===TODAY).length+1;
     const r={key:'x-'+TODAY+'-'+Date.now(),extra:true,n,date:TODAY,area:area.id,areaName:area.name,problem:p,status:'open',given:null,createdAt:Date.now()};
     ex=r;exBusy=false;await saveRec(r);renderMore()}
-  catch(e){console.warn(e);exBusy=false;ld.innerHTML='';ld.append(el('p','msg',e&&e.code==='rate_limited'?'오늘 출제 한도를 다 썼어. 내일 다시 풀자!':'출제에 실패했어. 다시 눌러줘.'));renderMoreBar()}
+  catch(e){console.warn(e);exBusy=false;ld.innerHTML='';if(e&&e.code==='upgrade'){ld.append(upgradeCard());renderMoreBar();return}ld.append(el('p','msg',e&&e.code==='rate_limited'?'오늘 출제 한도를 다 썼어. 내일 다시 풀자!':'출제에 실패했어. 다시 눌러줘.'));renderMoreBar()}
 }
 
 /* ---- 오답노트 ---- */
@@ -404,7 +418,7 @@ async function makeSimilar(r,box){
   if(!sample){box.append(el('p','msg','이 화면에선 Claude 출제 기능을 쓸 수 없어.'));return}
   box.innerHTML='<div class="loading"><div class="bar"></div><div class="bar" style="width:70%"></div><p class="msg">비슷한 유형 문제를 만들고 검산하는 중… (30초쯤)</p></div>';
   try{const p=await similar(r);const n=clone(r);n.note={...(n.note||{state:'fixed'})};if(n.note.state==='open')n.note.state='fixed';n.note.similar=[...(n.note.similar||[]),{problem:p,status:'open',createdAt:Date.now()}];await saveRec(n);noteBody(n,box);renderNotes(true)}
-  catch(e){console.warn(e);box.innerHTML='';box.append(el('p','msg',e&&e.code==='rate_limited'?'오늘 출제 한도를 다 썼어. 내일 다시 풀자!':'출제에 실패했어.'));const row=el('div','row'),b=el('button','b','다시 시도');b.onclick=()=>makeSimilar(r,box);row.append(b);box.append(row)}
+  catch(e){console.warn(e);box.innerHTML='';if(e&&e.code==='upgrade'){box.append(upgradeCard('유사 문제는 구독 기능이야'));return}box.append(el('p','msg',e&&e.code==='rate_limited'?'오늘 출제 한도를 다 썼어. 내일 다시 풀자!':'출제에 실패했어.'));const row=el('div','row'),b=el('button','b','다시 시도');b.onclick=()=>makeSimilar(r,box);row.append(b);box.append(row)}
 }
 function renderNotes(keep){
   const ul=$('#notes');
@@ -482,7 +496,21 @@ const RECO=[ // 로컬 예비 판정(서버 판단 실패 시)
 let pt=null,prof=null;
 const aname=id=>(AREAS.find(a=>a.id===id)||{}).name||id;
 function phead(t,sub){$('#ptitle').firstChild.textContent=t;$('#psub').textContent=sub}
-function showPlace(){$('#mainv').hidden=true;$('#authv').hidden=true;$('#placev').hidden=false;window.scrollTo(0,0);pAsk()}
+function showPlace(first){$('#mainv').hidden=true;$('#authv').hidden=true;$('#placev').hidden=false;window.scrollTo(0,0);first&&CLAUDE_URL?pClaude():pAsk()}
+function pClaude(){
+  phead('시작하기','먼저 하나만 물어볼게');const b=$('#pbody');b.innerHTML='';
+  b.append(el('p',null,'Claude 쓰고 있어?'));
+  b.append(choice([{id:'yes',name:'응, 쓰고 있어',sub:'Free·Pro·Max 아무거나'},{id:'no',name:'아니, 안 써',sub:'앱으로 바로 시작'},{id:'what',name:'Claude가 뭐야?',sub:'설명 보기'}],t=>{
+    if(t.id==='no')return pAsk();
+    const c=$('#pbody');c.innerHTML='';
+    if(t.id==='what'){c.append(el('p',null,'Claude는 Anthropic이 만든 AI야. 이 앱의 문제도 Claude가 만들어.'));
+      const ul=el('ul');['Free: 무료로 쓸 수 있어. 하루 사용량에 제한이 있어.','Pro·Max: 월 구독. 훨씬 많이 쓸 수 있어. 요금은 claude.ai에서 확인해.'].forEach(x=>ul.append(el('li',null,x)));c.append(ul)}
+    c.append(el('p',null,'Claude 계정이 있으면 claude.ai 버전을 쓸 수 있어. 문제를 네 Claude가 만들어서, 앱의 하루 1문제 제한 없이 Claude 사용량 안에서 마음껏 풀 수 있어. 기능은 이 앱이랑 똑같아.'));
+    const r=el('div','row');const a=el('a','b','claude.ai 버전 열기');a.href=CLAUDE_URL;a.target='_blank';a.rel='noopener';a.style.display='inline-flex';a.style.alignItems='center';a.style.textDecoration='none';
+    const go=el('button','b g','앱으로 계속할게');go.onclick=pAsk;r.append(a,go);c.append(r);
+    c.append(el('p','msg','앱에서는 무료로 하루 1문제랑 실력 진단을 쓸 수 있어.'))}));
+  const r=el('div','row');r.append(pSkip());b.append(r);
+}
 function pSkip(){const b=el('button','link','건너뛰고 바로 시작');b.onclick=async()=>{await sSet('placement',{skipped:true,date:TODAY});enterMain()};return b}
 function choice(list,fn){const g=el('div','tracks');list.forEach(t=>{const x=el('button');x.type='button';x.append(document.createTextNode(t.name));if(t.sub)x.append(el('small',null,t.sub));x.onclick=()=>fn(t);g.append(x)});return g}
 function pAsk(){
@@ -597,8 +625,9 @@ async function boot(user){
   clearTimeout(timer);
   cur=days['d-'+TODAY]||null;
   ex=Object.values(days).filter(y=>y&&y.extra&&y.date===TODAY).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0]||null;
+  loadPlan();
   let pl=null;try{pl=await sGet('placement')}catch(e){}
-  if(!pl&&!Object.keys(days).length){showPlace();return}
+  if(!pl&&!Object.keys(days).length){showPlace(true);return}
   renderSettings();renderMore();renderStats();renderCard();
 }
 (()=>{

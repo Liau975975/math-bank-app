@@ -22,3 +22,12 @@ create table if not exists public.gen_log (
 create index if not exists gen_log_user_time on public.gen_log(user_id, created_at);
 alter table public.gen_log enable row level security;
 -- 정책 없음 = 앱(anon/로그인 사용자)은 읽기·쓰기 불가, Edge Function(service role)만 접근
+
+-- 이용권: 무료(free)·구독(pro). 사용자는 자기 것 읽기만, 변경은 서버·관리자만
+create table if not exists public.entitlements (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  plan text not null default 'free' check (plan in ('free','pro')),
+  pro_until timestamptz, note text, updated_at timestamptz not null default now()
+);
+alter table public.entitlements enable row level security;
+create policy "read own plan" on public.entitlements for select to authenticated using ((select auth.uid()) = user_id);

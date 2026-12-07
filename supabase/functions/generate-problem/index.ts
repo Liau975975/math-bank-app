@@ -106,6 +106,17 @@ Deno.serve(async (req) => {
     if ((count ?? 0) >= DAILY_LIMIT) return json({error: "rate_limited"}, 429);
 
     const body = await req.json();
+    // 무료/구독 구분: 무료는 하루(한국 시간) 오늘의 문제 1개 + 실력 진단, 구독은 추가 문제·유사 문제까지
+    const { data: ent } = await admin.from("entitlements").select("plan, pro_until").eq("user_id", user.id).maybeSingle();
+    const isPro = !!ent && ent.plan === "pro" && (!ent.pro_until || new Date(ent.pro_until) > new Date());
+    if (!isPro && (body.mode === "similar" || body.mode === "daily")) {
+      if (body.mode === "similar" || body.kind === "extra") return json({error: "upgrade_required"}, 402);
+      const kst = new Date(Date.now() + 9 * 3600 * 1000); kst.setUTCHours(0, 0, 0, 0);
+      const dayStart = new Date(kst.getTime() - 9 * 3600 * 1000).toISOString();
+      const { count: dc } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).eq("mode", "daily").gte("created_at", dayStart);
+      if ((dc ?? 0) >= 2) return json({error: "upgrade_required"}, 402); // 실패 재시도 1번 여유
+    }
+    if (body.mode === "plan") return json({plan: isPro ? "pro" : "free", pro_until: ent?.pro_until ?? null});
     if (body.mode === "assess") {
       const { count: ac } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).eq("mode", "assess").gte("created_at", since);
       if ((ac ?? 0) >= 6) return json({error: "rate_limited"}, 429);

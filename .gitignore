@@ -4,3 +4,5 @@ android/.gradle/
 android/app/build/
 *.keystore
 .env
+desktop/node_modules/
+desktop/dist/

@@ -120,6 +120,8 @@ select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px sol
 .cur li.now{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
 .cur li.now b::after{content:"  · 지금 단계";color:var(--red);font-size:13px}
 .ai ul{margin:6px 0 0;padding-left:1.2em}
+input[type=password]{font-family:system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;letter-spacing:.12em}
+.pw{position:relative}.pw input{width:100%;padding-right:64px}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;padding:0 10px;border:0;background:none;color:var(--blue);font:inherit;font-size:14px;cursor:pointer}
 .ntabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .ntabs button{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 14px "HeirOfLight";cursor:pointer}
 .ntabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
@@ -145,7 +147,7 @@ select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px sol
   <p class="msg">매일 한 문제, Claude가 출제하는 수학 문제 은행</p>
   <form id="aform">
     <input type="email" id="aemail" placeholder="이메일" autocomplete="email" required>
-    <input type="password" id="apw" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" minlength="6" required>
+    <div class="pw"><input type="password" id="apw" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" minlength="6" required><button type="button" id="pwtog" aria-label="비밀번호 보기">보기</button></div>
     <button class="b" type="submit" id="abtn">로그인</button>
     <button class="link" type="button" id="atoggle">계정이 없어? 회원가입</button>
     <p class="msg" id="amsg" role="status"></p>
@@ -608,6 +610,7 @@ $('#aform').addEventListener('submit',async e=>{e.preventDefault();const email=$
   catch(err){$('#amsg').textContent=/Invalid login/i.test(err.message||'')?'이메일이나 비밀번호가 틀렸어.':/registered/i.test(err.message||'')?'이미 가입된 이메일이야.':'실패했어: '+(err.message||'')}
   finally{$('#abtn').disabled=false}});
 $('#retest').onclick=()=>showPlace();
+$('#pwtog').onclick=()=>{const i=$('#apw'),show=i.type==='password';i.type=show?'text':'password';$('#pwtog').textContent=show?'숨기기':'보기';$('#pwtog').setAttribute('aria-label',show?'비밀번호 숨기기':'비밀번호 보기')};
 $('#logout').onclick=async()=>{await sb.auth.signOut()};
 let delStep=0;
 $('#delacct').onclick=async()=>{

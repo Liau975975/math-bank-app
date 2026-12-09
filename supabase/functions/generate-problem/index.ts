@@ -101,14 +101,18 @@ Deno.serve(async (req) => {
     const { data: { user } } = await admin.auth.getUser(token);
     if (!user) return json({error: "unauthorized"}, 401);
 
+    // 무료/구독 구분: 무료는 하루(한국 시간) 오늘의 문제 1개 + 실력 진단, 구독은 추가 문제·유사 문제까지
+    const { data: ent } = await admin.from("entitlements").select("plan, pro_until, note").eq("user_id", user.id).maybeSingle();
+    const isPro = !!ent && ent.plan === "pro" && (!ent.pro_until || new Date(ent.pro_until) > new Date());
+    const isDev = isPro && ent?.note === "dev"; // 개발자 계정: 하루 생성 한도 없음
+
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    const { count } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).not("mode", "in", "(placement,assess)").gte("created_at", since);
-    if ((count ?? 0) >= DAILY_LIMIT) return json({error: "rate_limited"}, 429);
+    if (!isDev) {
+      const { count } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).not("mode", "in", "(placement,assess)").gte("created_at", since);
+      if ((count ?? 0) >= DAILY_LIMIT) return json({error: "rate_limited"}, 429);
+    }
 
     const body = await req.json();
-    // 무료/구독 구분: 무료는 하루(한국 시간) 오늘의 문제 1개 + 실력 진단, 구독은 추가 문제·유사 문제까지
-    const { data: ent } = await admin.from("entitlements").select("plan, pro_until").eq("user_id", user.id).maybeSingle();
-    const isPro = !!ent && ent.plan === "pro" && (!ent.pro_until || new Date(ent.pro_until) > new Date());
     if (!isPro && (body.mode === "similar" || body.mode === "daily")) {
       if (body.mode === "similar" || body.kind === "extra") return json({error: "upgrade_required"}, 402);
       const kst = new Date(Date.now() + 9 * 3600 * 1000); kst.setUTCHours(0, 0, 0, 0);
@@ -119,7 +123,7 @@ Deno.serve(async (req) => {
     if (body.mode === "plan") return json({plan: isPro ? "pro" : "free", pro_until: ent?.pro_until ?? null});
     if (body.mode === "assess") {
       const { count: ac } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).eq("mode", "assess").gte("created_at", since);
-      if ((ac ?? 0) >= 6) return json({error: "rate_limited"}, 429);
+      if (!isDev && (ac ?? 0) >= 6) return json({error: "rate_limited"}, 429);
       await admin.from("gen_log").insert({user_id: user.id, mode: "assess"});
       const pf = body.profile || {};
       const who = pf.type === "adult" ? `성인, ${Number(pf.age) || "나이 미상"}세` : `학생, ${String(pf.stage || "").slice(0, 10)}`;
@@ -155,7 +159,7 @@ JSON만 출력:
     }
     if (body.mode === "placement") {
       const { count: pc } = await admin.from("gen_log").select("id", {count: "exact", head: true}).eq("user_id", user.id).eq("mode", "placement").gte("created_at", since);
-      if ((pc ?? 0) >= 3) return json({error: "rate_limited"}, 429);
+      if (!isDev && (pc ?? 0) >= 3) return json({error: "rate_limited"}, 429);
       await admin.from("gen_log").insert({user_id: user.id, mode: "placement"});
       const note = "\n\n[실력 진단평가용 문항] 이 단계 학습자의 실력을 가늠할 대표 문항으로, 5지선다(choice)로 만들고 3~5분 안에 풀 수 있는 분량으로 해.";
       const res = await Promise.allSettled(RUNGS.map(([aid, lv]) => {

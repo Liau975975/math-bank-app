@@ -575,7 +575,7 @@ function noteBody(r,box){
     if(st==='fixed')box.append(el('p','sub','원래 문제는 고쳤어. 비슷한 유형 문제까지 맞히면 완료!'));
     else box.append(el('p','sub','완료한 문제 · 유사 문제 '+list.filter(x=>x.status==='correct').length+'개 정답'));
     const pending=list.findIndex(x=>x.status==='open');
-    if(st==='fixed'&&pending>=0){box.append(el('p','sub','유사 문제 '+(pending+1)));box.append(similarSolver(r,pending,box))}
+    if(pending>=0){box.append(el('p','sub','유사 문제 '+(pending+1)));box.append(similarSolver(r,pending,box))}
     else{const row=el('div','row');const b=el('button','b'+(st==='mastered'?' g':''),st==='mastered'?'비슷한 유형 하나 더 풀기':'비슷한 유형 문제 내기');b.onclick=()=>makeSimilar(r,box);row.append(b);
       const ob=el('button','b g','원래 문제 보기');ob.onclick=()=>{const s=el('div','box');s.append(el('h4',null,'원래 문제'),document.createTextNode(r.problem.question+(r.problem.type==='choice'?'\n\n'+r.problem.choices.map((c,i)=>(i+1)+') '+c).join('\n'):'')+'\n\n'),el('h4',null,'정답: '+r.problem.answer),el('h4',null,'풀이'),document.createTextNode(r.problem.solution));row.after(s);tex(s);ob.disabled=true};row.append(ob);box.append(row)}
   }
